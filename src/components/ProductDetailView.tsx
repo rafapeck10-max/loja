@@ -129,12 +129,13 @@ export function ProductDetailView({
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swipedImage = useRef(false);
   const { data: fetchedProducts = [] } = useQuery({
-    queryKey: ["catalog-products-for-product-bundles"],
+    queryKey: ["produtos", "bundles", ...(product.compre_junto_ids ?? [])],
     queryFn: async () => {
-      const { getProdutos } = await import("@/lib/products.functions");
-      return getProdutos();
+      const { getProdutosByIds } = await import("@/lib/products.functions");
+      return getProdutosByIds({ data: { ids: product.compre_junto_ids ?? [] } });
     },
     enabled: !catalogProducts && Boolean(product.compre_junto_ids?.length),
+    staleTime: 300_000,
   });
 
   const gallery = galleryFor(product);

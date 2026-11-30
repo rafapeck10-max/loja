@@ -17,8 +17,11 @@ import {
   WHATSAPP_DISPLAY,
   normalizeCategory,
 } from "../lib/constants";
-import { catalogSearchScore, matchesCatalogSearch } from "@/lib/catalog-search";
-import { produtosQueryOptions, type Produto } from "@/lib/products.functions";
+import {
+  searchCatalogSuggestions,
+  type SearchCatalogSuggestionItem,
+} from "@/lib/products.functions";
+import { InternalLink } from "@/components/InternalLink";
 import { useHomeConfiguration } from "./HomeConfigurationContext";
 import { MobiliLogo } from "@/components/MobiliLogo";
 import { useCart } from "@/lib/cart-context";
@@ -29,7 +32,7 @@ const SEARCH_HISTORY_LIMIT = 5;
 
 type SearchSuggestion =
   | { kind: "category"; key: string; label: string; slug: string }
-  | { kind: "product"; key: string; label: string; product: Produto }
+  | { kind: "product"; key: string; label: string; product: SearchCatalogSuggestionItem }
   | { kind: "history"; key: string; label: string };
 
 function readSearchHistory() {
@@ -69,13 +72,24 @@ export function Header() {
     select: (state) => (state.location.search as { q?: string }).q ?? "",
   });
   const [query, setQuery] = useState(routeQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(() => routeQuery.trim());
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
-  const { data: catalogProducts = [] } = useQuery({
-    ...produtosQueryOptions(),
-    enabled: suggestionsOpen,
-    staleTime: 30_000,
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setDebouncedQuery("");
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedQuery(trimmed), 200);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const { data: productSuggestions = [] } = useQuery({
+    queryKey: ["produtos", "suggestions", debouncedQuery],
+    queryFn: () => searchCatalogSuggestions({ data: { q: debouncedQuery } }),
+    enabled: suggestionsOpen && debouncedQuery.length >= 2,
+    staleTime: 60_000,
   });
   const searchRef = useRef<HTMLInputElement>(null);
   const suggestionBlurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,18 +124,14 @@ export function Header() {
         label: category.label,
         slug: category.slug,
       }));
-    const products = catalogProducts
-      .filter((product) => matchesCatalogSearch(product, cleaned))
-      .sort((left, right) => catalogSearchScore(right, cleaned) - catalogSearchScore(left, cleaned))
-      .slice(0, 4)
-      .map((product) => ({
-        kind: "product" as const,
-        key: `product-${product.id}`,
-        label: product.nome,
-        product,
-      }));
+    const products = productSuggestions.map((product) => ({
+      kind: "product" as const,
+      key: `product-${product.id}`,
+      label: product.nome,
+      product,
+    }));
     return [...categories, ...products];
-  }, [catalogProducts, query, searchHistory]);
+  }, [productSuggestions, query, searchHistory]);
 
   const runSearch = (value: string) => {
     const cleaned = value.trim();
@@ -377,9 +387,9 @@ export function Header() {
               .filter((n) => n.visible)
               .slice(0, 6)
               .map((n) => (
-                <a key={n.id} href={n.href}>
+                <InternalLink key={n.id} href={n.href}>
                   {n.label}
-                </a>
+                </InternalLink>
               ))}
           </nav>
           <Link to="/moveis-nova-iguacu" className="mobi-head-service">

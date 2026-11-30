@@ -44,12 +44,56 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+function applyPublicCacheHeaders(request: Request, response: Response): Response {
+  if (process.env.NODE_ENV !== "production" || process.env.MOBI_LOCAL_HOME === "1") {
+    return response;
+  }
+  if (request.method !== "GET" && request.method !== "HEAD") return response;
+  if (response.status !== 200) return response;
+  if (response.headers.has("set-cookie")) return response;
+
+  const existingControl = (response.headers.get("cache-control") ?? "").toLowerCase();
+  if (existingControl.includes("private") || existingControl.includes("no-store")) {
+    return response;
+  }
+
+  const pathname = new URL(request.url).pathname;
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/_serverFn") ||
+    pathname.startsWith("/api")
+  ) {
+    return response;
+  }
+
+  const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
+  const isFeed = pathname === "/sitemap.xml" || pathname === "/google-merchant.tsv";
+  if (!isFeed && !contentType.includes("text/html")) {
+    return response;
+  }
+
+  const cdnPolicy = isFeed
+    ? "public, s-maxage=300, stale-while-revalidate=600"
+    : "public, s-maxage=60, stale-while-revalidate=300";
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", "public, max-age=0, must-revalidate");
+  headers.set("cdn-cache-control", cdnPolicy);
+  headers.set("vercel-cdn-cache-control", cdnPolicy);
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalized = await normalizeCatastrophicSsrResponse(response);
+      return applyPublicCacheHeaders(request, normalized);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

@@ -11,9 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AjudaRouteImport } from './routes/ajuda'
 import { Route as GoogleMerchantDottsvRouteImport } from './routes/google-merchant[.]tsv'
-import { Route as InspiracaoRouteImport } from './routes/inspiracao'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as MoveisDuqueDeCaxiasRouteImport } from './routes/moveis-duque-de-caxias'
 import { Route as MoveisMesquitaRouteImport } from './routes/moveis-mesquita'
@@ -24,8 +22,10 @@ import { Route as MoveisQueimadosRouteImport } from './routes/moveis-queimados'
 import { Route as MoveisSaoJoaoDeMeritiRouteImport } from './routes/moveis-sao-joao-de-meriti'
 import { Route as MoveisZonaOesteRjRouteImport } from './routes/moveis-zona-oeste-rj'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as AjudaIndexRouteImport } from './routes/ajuda.index'
 import { Route as AjudaSlugRouteImport } from './routes/ajuda.$slug'
 import { Route as CategoriaSlugRouteImport } from './routes/categoria.$slug'
+import { Route as InspiracaoIndexRouteImport } from './routes/inspiracao.index'
 import { Route as InspiracaoSlugRouteImport } from './routes/inspiracao.$slug'
 import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
 
@@ -39,19 +39,9 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AjudaRoute = AjudaRouteImport.update({
-  id: '/ajuda',
-  path: '/ajuda',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const GoogleMerchantDottsvRoute = GoogleMerchantDottsvRouteImport.update({
   id: '/google-merchant.tsv',
   path: '/google-merchant.tsv',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InspiracaoRoute = InspiracaoRouteImport.update({
-  id: '/inspiracao',
-  path: '/inspiracao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LinksRoute = LinksRouteImport.update({
@@ -105,20 +95,30 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AjudaIndexRoute = AjudaIndexRouteImport.update({
+  id: '/ajuda/',
+  path: '/ajuda/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AjudaSlugRoute = AjudaSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => AjudaRoute,
+  id: '/ajuda/$slug',
+  path: '/ajuda/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const CategoriaSlugRoute = CategoriaSlugRouteImport.update({
   id: '/categoria/$slug',
   path: '/categoria/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InspiracaoIndexRoute = InspiracaoIndexRouteImport.update({
+  id: '/inspiracao/',
+  path: '/inspiracao/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InspiracaoSlugRoute = InspiracaoSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => InspiracaoRoute,
+  id: '/inspiracao/$slug',
+  path: '/inspiracao/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ProdutoIdRoute = ProdutoIdRouteImport.update({
   id: '/produto/$id',
@@ -129,9 +129,7 @@ const ProdutoIdRoute = ProdutoIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
-  '/ajuda': typeof AjudaRouteWithChildren
   '/google-merchant.tsv': typeof GoogleMerchantDottsvRoute
-  '/inspiracao': typeof InspiracaoRouteWithChildren
   '/links': typeof LinksRoute
   '/moveis-duque-de-caxias': typeof MoveisDuqueDeCaxiasRoute
   '/moveis-mesquita': typeof MoveisMesquitaRoute
@@ -146,13 +144,13 @@ export interface FileRoutesByFullPath {
   '/categoria/$slug': typeof CategoriaSlugRoute
   '/inspiracao/$slug': typeof InspiracaoSlugRoute
   '/produto/$id': typeof ProdutoIdRoute
+  '/ajuda/': typeof AjudaIndexRoute
+  '/inspiracao/': typeof InspiracaoIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
-  '/ajuda': typeof AjudaRouteWithChildren
   '/google-merchant.tsv': typeof GoogleMerchantDottsvRoute
-  '/inspiracao': typeof InspiracaoRouteWithChildren
   '/links': typeof LinksRoute
   '/moveis-duque-de-caxias': typeof MoveisDuqueDeCaxiasRoute
   '/moveis-mesquita': typeof MoveisMesquitaRoute
@@ -167,14 +165,14 @@ export interface FileRoutesByTo {
   '/categoria/$slug': typeof CategoriaSlugRoute
   '/inspiracao/$slug': typeof InspiracaoSlugRoute
   '/produto/$id': typeof ProdutoIdRoute
+  '/ajuda': typeof AjudaIndexRoute
+  '/inspiracao': typeof InspiracaoIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
-  '/ajuda': typeof AjudaRouteWithChildren
   '/google-merchant.tsv': typeof GoogleMerchantDottsvRoute
-  '/inspiracao': typeof InspiracaoRouteWithChildren
   '/links': typeof LinksRoute
   '/moveis-duque-de-caxias': typeof MoveisDuqueDeCaxiasRoute
   '/moveis-mesquita': typeof MoveisMesquitaRoute
@@ -189,15 +187,15 @@ export interface FileRoutesById {
   '/categoria/$slug': typeof CategoriaSlugRoute
   '/inspiracao/$slug': typeof InspiracaoSlugRoute
   '/produto/$id': typeof ProdutoIdRoute
+  '/ajuda/': typeof AjudaIndexRoute
+  '/inspiracao/': typeof InspiracaoIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/admin'
-    | '/ajuda'
     | '/google-merchant.tsv'
-    | '/inspiracao'
     | '/links'
     | '/moveis-duque-de-caxias'
     | '/moveis-mesquita'
@@ -212,13 +210,13 @@ export interface FileRouteTypes {
     | '/categoria/$slug'
     | '/inspiracao/$slug'
     | '/produto/$id'
+    | '/ajuda/'
+    | '/inspiracao/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
-    | '/ajuda'
     | '/google-merchant.tsv'
-    | '/inspiracao'
     | '/links'
     | '/moveis-duque-de-caxias'
     | '/moveis-mesquita'
@@ -233,13 +231,13 @@ export interface FileRouteTypes {
     | '/categoria/$slug'
     | '/inspiracao/$slug'
     | '/produto/$id'
+    | '/ajuda'
+    | '/inspiracao'
   id:
     | '__root__'
     | '/'
     | '/admin'
-    | '/ajuda'
     | '/google-merchant.tsv'
-    | '/inspiracao'
     | '/links'
     | '/moveis-duque-de-caxias'
     | '/moveis-mesquita'
@@ -254,14 +252,14 @@ export interface FileRouteTypes {
     | '/categoria/$slug'
     | '/inspiracao/$slug'
     | '/produto/$id'
+    | '/ajuda/'
+    | '/inspiracao/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
-  AjudaRoute: typeof AjudaRouteWithChildren
   GoogleMerchantDottsvRoute: typeof GoogleMerchantDottsvRoute
-  InspiracaoRoute: typeof InspiracaoRouteWithChildren
   LinksRoute: typeof LinksRoute
   MoveisDuqueDeCaxiasRoute: typeof MoveisDuqueDeCaxiasRoute
   MoveisMesquitaRoute: typeof MoveisMesquitaRoute
@@ -272,8 +270,12 @@ export interface RootRouteChildren {
   MoveisSaoJoaoDeMeritiRoute: typeof MoveisSaoJoaoDeMeritiRoute
   MoveisZonaOesteRjRoute: typeof MoveisZonaOesteRjRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  AjudaSlugRoute: typeof AjudaSlugRoute
   CategoriaSlugRoute: typeof CategoriaSlugRoute
+  InspiracaoSlugRoute: typeof InspiracaoSlugRoute
   ProdutoIdRoute: typeof ProdutoIdRoute
+  AjudaIndexRoute: typeof AjudaIndexRoute
+  InspiracaoIndexRoute: typeof InspiracaoIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,25 +294,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ajuda': {
-      id: '/ajuda'
-      path: '/ajuda'
-      fullPath: '/ajuda'
-      preLoaderRoute: typeof AjudaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/google-merchant.tsv': {
       id: '/google-merchant.tsv'
       path: '/google-merchant.tsv'
       fullPath: '/google-merchant.tsv'
       preLoaderRoute: typeof GoogleMerchantDottsvRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/inspiracao': {
-      id: '/inspiracao'
-      path: '/inspiracao'
-      fullPath: '/inspiracao'
-      preLoaderRoute: typeof InspiracaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/links': {
@@ -383,12 +371,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ajuda/': {
+      id: '/ajuda/'
+      path: '/ajuda'
+      fullPath: '/ajuda/'
+      preLoaderRoute: typeof AjudaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ajuda/$slug': {
       id: '/ajuda/$slug'
-      path: '/$slug'
+      path: '/ajuda/$slug'
       fullPath: '/ajuda/$slug'
       preLoaderRoute: typeof AjudaSlugRouteImport
-      parentRoute: typeof AjudaRoute
+      parentRoute: typeof rootRouteImport
     }
     '/categoria/$slug': {
       id: '/categoria/$slug'
@@ -397,12 +392,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriaSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inspiracao/': {
+      id: '/inspiracao/'
+      path: '/inspiracao'
+      fullPath: '/inspiracao/'
+      preLoaderRoute: typeof InspiracaoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/inspiracao/$slug': {
       id: '/inspiracao/$slug'
-      path: '/$slug'
+      path: '/inspiracao/$slug'
       fullPath: '/inspiracao/$slug'
       preLoaderRoute: typeof InspiracaoSlugRouteImport
-      parentRoute: typeof InspiracaoRoute
+      parentRoute: typeof rootRouteImport
     }
     '/produto/$id': {
       id: '/produto/$id'
@@ -414,34 +416,10 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AjudaRouteChildren {
-  AjudaSlugRoute: typeof AjudaSlugRoute
-}
-
-const AjudaRouteChildren: AjudaRouteChildren = {
-  AjudaSlugRoute: AjudaSlugRoute,
-}
-
-const AjudaRouteWithChildren = AjudaRoute._addFileChildren(AjudaRouteChildren)
-
-interface InspiracaoRouteChildren {
-  InspiracaoSlugRoute: typeof InspiracaoSlugRoute
-}
-
-const InspiracaoRouteChildren: InspiracaoRouteChildren = {
-  InspiracaoSlugRoute: InspiracaoSlugRoute,
-}
-
-const InspiracaoRouteWithChildren = InspiracaoRoute._addFileChildren(
-  InspiracaoRouteChildren,
-)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
-  AjudaRoute: AjudaRouteWithChildren,
   GoogleMerchantDottsvRoute: GoogleMerchantDottsvRoute,
-  InspiracaoRoute: InspiracaoRouteWithChildren,
   LinksRoute: LinksRoute,
   MoveisDuqueDeCaxiasRoute: MoveisDuqueDeCaxiasRoute,
   MoveisMesquitaRoute: MoveisMesquitaRoute,
@@ -452,8 +430,12 @@ const rootRouteChildren: RootRouteChildren = {
   MoveisSaoJoaoDeMeritiRoute: MoveisSaoJoaoDeMeritiRoute,
   MoveisZonaOesteRjRoute: MoveisZonaOesteRjRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  AjudaSlugRoute: AjudaSlugRoute,
   CategoriaSlugRoute: CategoriaSlugRoute,
+  InspiracaoSlugRoute: InspiracaoSlugRoute,
   ProdutoIdRoute: ProdutoIdRoute,
+  AjudaIndexRoute: AjudaIndexRoute,
+  InspiracaoIndexRoute: InspiracaoIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

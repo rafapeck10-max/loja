@@ -104,7 +104,12 @@ export function HomepageContent({
               </div>
               <div>
                 {rooms.map((room) => (
-                  <a href={`/categoria/${room.slug}`} key={room.slug}>
+                  <Link
+                    to="/categoria/$slug"
+                    params={{ slug: room.slug }}
+                    search={{ page: 1 }}
+                    key={room.slug}
+                  >
                     <ImageWithFallback
                       src={room.product.imagem_url}
                       alt={room.product.nome}
@@ -114,7 +119,7 @@ export function HomepageContent({
                       {room.label}
                       <small>Ver móveis →</small>
                     </span>
-                  </a>
+                  </Link>
                 ))}
               </div>
             </section>

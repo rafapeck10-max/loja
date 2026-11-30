@@ -9,7 +9,9 @@ export function HeroCarouselView({ banners }: { banners?: readonly HomeBanner[] 
   const [active, setActive] = useState(0),
     [reduced, setReduced] = useState(true),
     [now, setNow] = useState(() => new Date());
-  const slides = visibleHomeBanners(banners ?? initialBannerData().banners, now);
+  const sourceBanners = banners ?? initialBannerData().banners;
+  const hasScheduledBanner = sourceBanners.some((item) => Boolean(item.starts_at || item.ends_at));
+  const slides = visibleHomeBanners(sourceBanners, now);
   const index = slides.length ? active % slides.length : 0;
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -19,9 +21,10 @@ export function HeroCarouselView({ banners }: { banners?: readonly HomeBanner[] 
     return () => media.removeEventListener("change", change);
   }, []);
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    if (!hasScheduledBanner) return;
+    const t = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(t);
-  }, []);
+  }, [hasScheduledBanner]);
   useEffect(() => {
     if (slides.length < 2 || reduced) return;
     const t = setTimeout(() => setActive((v) => (v + 1) % slides.length), 6500);

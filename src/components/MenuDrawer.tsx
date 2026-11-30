@@ -2,6 +2,7 @@ import { useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronRight, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { InternalLink } from "@/components/InternalLink";
 import { useUI } from "@/lib/ui-context";
 import { catalogEnvironments as rooms } from "@/lib/catalog-navigation";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -18,7 +19,7 @@ function CategoryLinks({ category, closeMenu }: { category: Category; closeMenu:
   const configured = useHomeConfiguration()?.navigation.find((n) => n.id === category.slug);
   const children = getSubcategories(category.slug);
   const link = (
-    <a
+    <InternalLink
       href={configured?.href ?? `/categoria/${category.slug}`}
       onClick={closeMenu}
       className="mobi-menu-link"
@@ -27,7 +28,7 @@ function CategoryLinks({ category, closeMenu }: { category: Category; closeMenu:
         ? `Ver todos em ${configured?.label ?? category.label}`
         : (configured?.label ?? category.label)}
       <ChevronRight size={16} aria-hidden="true" />
-    </a>
+    </InternalLink>
   );
   return children.length ? (
     <details className="mobi-menu-group">

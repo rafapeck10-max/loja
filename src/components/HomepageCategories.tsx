@@ -6,6 +6,7 @@ import {
   type HomepageRoomImage,
 } from "../lib/homepage-room-categories";
 import { ImageWithFallback } from "./ImageWithFallback";
+import { InternalLink } from "./InternalLink";
 
 export function HomepageCategories({
   products,
@@ -52,7 +53,7 @@ export function HomepageCategories({
         }}
       >
         {rooms.map((room) => (
-          <a key={room.slug} href={room.href}>
+          <InternalLink key={room.slug} href={room.href}>
             <span className="mobi-category-photo">
               <ImageWithFallback
                 src={room.image}
@@ -62,7 +63,7 @@ export function HomepageCategories({
               />
             </span>
             <span>{room.label}</span>
-          </a>
+          </InternalLink>
         ))}
       </nav>
     </section>

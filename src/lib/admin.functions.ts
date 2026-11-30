@@ -13,6 +13,8 @@ import {
   normalizeProductBundleIds,
   prepareProductBundleWrite,
 } from "./product-bundles.ts";
+import { invalidatePublicCatalogCache } from "./products.functions";
+import { invalidateHomepageBannersCache } from "./homepage-banners.functions";
 
 export interface ProdutoInput {
   id: string;
@@ -117,7 +119,10 @@ export const changeAdminStudioWorkspace = createServerFn({ method: "POST" })
       validateStudioResource(key, next.workspace.entries[key], products, resources),
     );
     if (errors.length) throw new Error(errors.join(" "));
-    return JSON.stringify(await transport.change(command));
+    const result = JSON.stringify(await transport.change(command));
+    invalidatePublicCatalogCache();
+    invalidateHomepageBannersCache();
+    return result;
   });
 
 export type ProdutoAdmin = Database["public"]["Tables"]["produtos"]["Row"];
@@ -298,6 +303,7 @@ export const saveHomepageCuration = createServerFn({ method: "POST" })
       p_home_settings: data.settings as unknown as Json,
     });
     if (error) throw new Error(error.message);
+    invalidatePublicCatalogCache();
     return { ok: true as const };
   });
 
@@ -385,6 +391,7 @@ export const saveHomepageBanners = createServerFn({ method: "POST" })
       { onConflict: "position" },
     );
     if (error) throw new Error(error.message);
+    invalidateHomepageBannersCache();
     return { ok: true as const };
   });
 
@@ -796,6 +803,7 @@ export const upsertProduto = createServerFn({ method: "POST" })
 
     if (error) throw new Error(error.message);
     if (!inserted) throw new Error("Erro ao salvar produto no banco.");
+    invalidatePublicCatalogCache();
     return { ok: true as const, id: inserted.id, duplicate: Boolean(existing) };
   });
 
@@ -868,6 +876,7 @@ export const quickUpdateProductPrice = createServerFn({ method: "POST" })
       .eq("id", data.id);
 
     if (updateError) throw new Error(updateError.message);
+    invalidatePublicCatalogCache();
     return {
       ok: true as const,
       id: data.id,
@@ -945,6 +954,7 @@ export const bulkUpdateProductStock = createServerFn({ method: "POST" })
     if (data.onlyUnverified) query = query.eq("status_estoque", "nao_verificado");
     const { data: updated, error } = await query.select("id");
     if (error) throw new Error(error.message);
+    invalidatePublicCatalogCache();
     return { updated: updated?.length ?? 0 };
   });
 
@@ -994,6 +1004,7 @@ export const syncScrapedStockToProducts = createServerFn({ method: "POST" })
       : 0;
     const outOnlyIds = [...new Set(outIds)].filter((id) => !availIds.includes(id));
     const esgotadoCount = outOnlyIds.length ? await updateBatch(outOnlyIds, "esgotado") : 0;
+    invalidatePublicCatalogCache();
     return { disponivelCount, esgotadoCount };
   });
 
@@ -1008,5 +1019,6 @@ export const deleteProduto = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.from("produtos").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    invalidatePublicCatalogCache();
     return { ok: true as const };
   });

@@ -7,7 +7,7 @@ import { SITE_URL } from "@/lib/site-metadata";
 
 export const Route = createFileRoute("/ajuda/$slug")({
   loader: async ({ params }) => {
-    const home = await getLocalPublicHome();
+    const home = import.meta.env.PROD ? null : await getLocalPublicHome();
     const previewPage = home?.config.content?.pages.find(
       (candidate) => candidate.slug === params.slug && candidate.status === "review",
     );

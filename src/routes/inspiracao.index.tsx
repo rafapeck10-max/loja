@@ -4,8 +4,9 @@ import { getLocalPublicHome } from "@/lib/home-local.functions";
 import { seoHead } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-metadata";
 
-export const Route = createFileRoute("/inspiracao")({
+export const Route = createFileRoute("/inspiracao/")({
   loader: async () => {
+    if (import.meta.env.PROD) return { revisionId: null as number | null };
     const home = await getLocalPublicHome();
     return { revisionId: home?.revisionId ?? null };
   },

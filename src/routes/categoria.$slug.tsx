@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 import { createFileRoute, Link, notFound, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
-import { produtosQueryOptions } from "@/lib/products.functions";
+import { categoriaProdutosQueryOptions } from "@/lib/products.functions";
 import { StoreCatalog } from "@/components/StoreCatalog";
 
 import { categoryMatches, getCategory } from "@/lib/constants";
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/categoria/$slug")({
   },
   loader: ({ context, params }) => {
     if (!getCategory(params.slug)) throw notFound();
-    return context.queryClient.ensureQueryData(produtosQueryOptions());
+    return context.queryClient.ensureQueryData(categoriaProdutosQueryOptions(params.slug));
   },
   pendingComponent: CategoriaLoadingState,
   head: ({ params, match, loaderData }) => {
@@ -156,9 +156,9 @@ function CategoriaPage() {
   const navigate = useNavigate({ from: "/categoria/$slug" });
   const loaderProducts = Route.useLoaderData();
   const { data: produtos = loaderProducts } = useQuery({
-    ...produtosQueryOptions(),
+    ...categoriaProdutosQueryOptions(slug),
     initialData: loaderProducts,
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
   const {
     page,

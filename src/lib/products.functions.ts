@@ -6,6 +6,15 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { CATEGORIES, categoryMatches, getCategory } from "@/lib/constants";
 import { rehydrateHomepageSections } from "@/lib/homepage-selection";
 import { selectHomepageRoomImages, type HomepageRoomImage } from "@/lib/homepage-room-categories";
+import {
+  catalogSearchScore,
+  cleanCatalogMeasurementText,
+  getCatalogDimensionLabel,
+  matchesCatalogSearch,
+} from "./catalog-search.ts";
+import { hasRealReferencePrice } from "./price-reference.ts";
+import { productDisplayPrice } from "./product-display-price";
+import { productMeasurements } from "./product-measurements.ts";
 import { isMissingCurationSchema, readWithOptionalProductColumns } from "./product-schema.ts";
 
 export type ProductStockStatus = "nao_verificado" | "disponivel" | "esgotado" | "revisar";
@@ -210,74 +219,84 @@ function mapHomepageCandidate(row: HomepageCandidateRow, curadoriaDisponivel: bo
   };
 }
 
-async function readHomepageCandidates(withCuration: boolean): Promise<HomepageCandidateRow[]> {
-  const supabase = createClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
-  );
-  const batchSize = 1000;
-  const selectColumns = withCuration ? HOMEPAGE_CANDIDATE_SELECT : HOMEPAGE_CANDIDATE_SELECT_BASE;
-  const fetchPage = async (offset: number) => {
-    const { data, error } = await supabase
-      .from("produtos")
-      .select(selectColumns)
-      .gt("preco_atacado", 0)
-      .gt("preco_atual", 0)
-      .neq("url_imagem", "")
-      .order("ordem", { ascending: true })
-      .order("id", { ascending: true })
-      .range(offset, offset + batchSize - 1);
-    if (error) throw Object.assign(new Error(error.message), { code: error.code });
-    return ((data ?? []) as unknown as HomepageCandidateRow[]).filter(
-      (row) => row.url_imagem?.trim() && row.status_estoque !== "esgotado",
-    );
-  };
+const PUBLIC_CATALOG_CACHE_TTL_MS = 60_000;
+const UNAVAILABLE_DESCRIPTION_PATTERN =
+  /indispon[ií]vel|esgotad[oa]|sem estoque|n[aã]o temos dispon[ií]vel/i;
 
-  const [firstPage, secondPage] = await Promise.all([fetchPage(0), fetchPage(batchSize)]);
-  const candidates = [...firstPage, ...secondPage];
-  let offset = batchSize * 2;
-  let lastPage = secondPage;
-  while (lastPage.length === batchSize) {
-    lastPage = await fetchPage(offset);
-    candidates.push(...lastPage);
-    offset += batchSize;
-  }
-  return candidates;
+let publicCatalogCache: { data: Produto[]; expiresAt: number } | null = null;
+let publicCatalogInFlight: Promise<Produto[]> | null = null;
+
+export interface SearchCatalogSuggestionItem {
+  id: string;
+  nome: string;
+  slug: string;
+  imagem_url: string;
+  categoria: string;
+  preco_novo: number;
 }
 
-async function readHomepageProductRows(
-  ids: string[],
-  withCuration: boolean,
-): Promise<BasicPublicProductRow[]> {
-  if (!ids.length) return [];
-  const supabase = createClient<Database>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY!,
-    { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
-  );
-  const { data, error } = await supabase
-    .from("produtos")
-    .select(withCuration ? PRODUCT_SELECT_CURATION : PRODUCT_SELECT_BASE)
-    .in("id", ids)
-    .gt("preco_atacado", 0)
-    .gt("preco_atual", 0)
-    .neq("url_imagem", "");
-  if (error) throw Object.assign(new Error(error.message), { code: error.code });
-  return (data ?? []) as unknown as BasicPublicProductRow[];
+export function invalidatePublicCatalogCache() {
+  publicCatalogCache = null;
+  publicCatalogInFlight = null;
+}
+
+function getFreshCachedPublicProducts(): Produto[] | null {
+  if (process.env.MOBI_LOCAL_HOME === "1") return null;
+  if (publicCatalogCache && Date.now() < publicCatalogCache.expiresAt) {
+    return publicCatalogCache.data;
+  }
+  return null;
+}
+
+async function getCachedPublicProducts(): Promise<Produto[]> {
+  if (process.env.MOBI_LOCAL_HOME === "1") {
+    return readPublicProducts();
+  }
+  const fresh = getFreshCachedPublicProducts();
+  if (fresh) return fresh;
+  if (!publicCatalogInFlight) {
+    publicCatalogInFlight = readPublicProducts()
+      .then((data) => {
+        publicCatalogCache = { data, expiresAt: Date.now() + PUBLIC_CATALOG_CACHE_TTL_MS };
+        return data;
+      })
+      .finally(() => {
+        publicCatalogInFlight = null;
+      });
+  }
+  return publicCatalogInFlight;
+}
+
+function toCatalogListProduto(
+  product: Produto,
+  options?: { keepDescription?: boolean },
+): Produto {
+  let medidas = product.medidas;
+  let descricao = product.descricao;
+
+  if (!options?.keepDescription) {
+    if (
+      !cleanCatalogMeasurementText(product.medidas) &&
+      productMeasurements(product.medidas).length === 0
+    ) {
+      const extractedDim = getCatalogDimensionLabel(product);
+      if (extractedDim) {
+        medidas = extractedDim;
+      }
+    }
+    descricao = UNAVAILABLE_DESCRIPTION_PATTERN.test(product.descricao) ? "indisponível" : "";
+  }
+
+  return {
+    ...product,
+    descricao,
+    medidas,
+    imagens: product.imagens.slice(0, 2),
+    compre_junto_ids: [],
+  };
 }
 
 async function readPublicHomepageProducts(): Promise<HomepageProducts> {
-  let candidateRows: HomepageCandidateRow[];
-  let curadoriaDisponivel = true;
-  try {
-    candidateRows = await readHomepageCandidates(true);
-  } catch (error) {
-    if (!isMissingCurationSchema(error)) throw error;
-    curadoriaDisponivel = false;
-    candidateRows = await readHomepageCandidates(false);
-  }
-
   const { readLocalHomeConfiguration } = await import("./home-local-store.server");
   const { readPublishedHomePage } = await import("./home-publication.server");
   const {
@@ -286,11 +305,14 @@ async function readPublicHomepageProducts(): Promise<HomepageProducts> {
     homeProductSelections,
     publishedHomeProductSelections,
   } = await import("./home-configuration");
-  const [local, publishedHomePage] = await Promise.all([
+
+  const [allProducts, local, publishedHomePage] = await Promise.all([
+    getCachedPublicProducts(),
     readLocalHomeConfiguration(),
     readPublishedHomePage(),
   ]);
-  const candidates = candidateRows.map((row) => mapHomepageCandidate(row, curadoriaDisponivel));
+
+  const candidates = allProducts.filter((product) => product.status_estoque !== "esgotado");
   const roomImages = selectHomepageRoomImages(candidates);
   const now = new Date();
   const selections = publishedHomePage
@@ -301,11 +323,11 @@ async function readPublicHomepageProducts(): Promise<HomepageProducts> {
   )
     ? blackFridayProductIdsToLoad(local.config, now)
     : [];
-  const selectedIds = [
-    ...new Set([...rehydrateHomepageSections(selections, []).productIds, ...blackFridayIds]),
-  ];
-  const detailedRows = await readHomepageProductRows(selectedIds, curadoriaDisponivel);
-  const currentProducts = detailedRows.map((row) => mapProduto(row, curadoriaDisponivel));
+  const selectedIds = new Set([
+    ...rehydrateHomepageSections(selections, []).productIds,
+    ...blackFridayIds,
+  ]);
+  const currentProducts = allProducts.filter((product) => selectedIds.has(product.id));
   const detailedProducts = publishedHomePage
     ? currentProducts
     : applyHomeCuration(currentProducts, local?.config.curation);
@@ -330,7 +352,7 @@ async function readPublicRows(
     process.env.SUPABASE_PUBLISHABLE_KEY!,
     { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
   );
-  const batchSize = 500;
+  const batchSize = 1000;
   const selectColumns = withCuration
     ? withBundles
       ? PRODUCT_SELECT
@@ -338,10 +360,10 @@ async function readPublicRows(
     : withBundles
       ? PRODUCT_SELECT_WITH_BUNDLES
       : PRODUCT_SELECT_BASE;
-  const fetchRange = async (offset: number, withCount = false) => {
-    const { data, error, count } = await supabase
+  const fetchRange = async (offset: number) => {
+    const { data, error } = await supabase
       .from("produtos")
-      .select(selectColumns, withCount ? { count: "exact" } : undefined)
+      .select(selectColumns)
       .gt("preco_atacado", 0)
       .gt("preco_atual", 0)
       .neq("url_imagem", "")
@@ -352,23 +374,14 @@ async function readPublicRows(
     const rows = ((data ?? []) as unknown as BasicPublicProductRow[]).filter((row) =>
       row.url_imagem?.trim(),
     );
-    return { rows, rawLength: data?.length ?? 0, count };
+    return { rows, rawLength: data?.length ?? 0 };
   };
 
-  const first = await fetchRange(0, true);
-  if (first.rawLength < batchSize) return first.rows;
+  const [first, second] = await Promise.all([fetchRange(0), fetchRange(batchSize)]);
+  const products = [...first.rows, ...second.rows];
+  if (second.rawLength < batchSize) return products;
 
-  if (typeof first.count === "number" && first.count > batchSize) {
-    const offsets: number[] = [];
-    for (let offset = batchSize; offset < first.count; offset += batchSize) {
-      offsets.push(offset);
-    }
-    const rest = await Promise.all(offsets.map((offset) => fetchRange(offset)));
-    return [...first.rows, ...rest.flatMap((page) => page.rows)];
-  }
-
-  const products = [...first.rows];
-  for (let offset = batchSize; ; offset += batchSize) {
+  for (let offset = batchSize * 2; ; offset += batchSize) {
     const next = await fetchRange(offset);
     products.push(...next.rows);
     if (next.rawLength < batchSize) break;
@@ -382,7 +395,7 @@ async function readPublicProducts(): Promise<Produto[]> {
   );
   return result.value.map((row) => mapProduto(row, result.withCuration));
 }
-export const getProdutos = createServerFn({ method: "GET" }).handler(readPublicProducts);
+export const getProdutos = createServerFn({ method: "GET" }).handler(getCachedPublicProducts);
 export const getHomepageProducts = createServerFn({ method: "GET" }).handler(
   readPublicHomepageProducts,
 );
@@ -392,13 +405,20 @@ export const getProduto = createServerFn({ method: "GET" })
     return { id: input.id };
   })
   .handler(async ({ data }): Promise<Produto | null> => {
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id);
+    const cached = getFreshCachedPublicProducts();
+    if (cached) {
+      return (
+        cached.find((item) => (isUUID ? item.id === data.id : item.slug === data.id)) ?? null
+      );
+    }
+
     const supabase = createClient<Database>(
       process.env.SUPABASE_URL!,
       process.env.SUPABASE_PUBLISHABLE_KEY!,
       { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
     );
 
-    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id);
     const readRow = async (withBundles: boolean) => {
       const query = supabase
         .from("produtos")
@@ -427,19 +447,21 @@ export const produtosQueryOptions = () =>
   queryOptions({
     queryKey: ["produtos"],
     queryFn: () => getProdutos(),
+    staleTime: 60_000,
   });
 
 export const homepageProductsQueryOptions = () =>
   queryOptions({
     queryKey: ["produtos", "homepage"],
     queryFn: () => getHomepageProducts(),
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
 
 export const produtoQueryOptions = (id: string) =>
   queryOptions({
     queryKey: ["produtos", id],
     queryFn: () => getProduto({ data: { id } }),
+    staleTime: 60_000,
   });
 
 export const getProdutosByCategoria = createServerFn({ method: "GET" })
@@ -451,15 +473,86 @@ export const getProdutosByCategoria = createServerFn({ method: "GET" })
     const cat = getCategory(data.slug);
     if (!cat) return [];
 
-    return (await readPublicProducts()).filter((product) =>
-      categoryMatches(product.categoria, cat.slug),
-    );
+    return (await getCachedPublicProducts())
+      .filter((product) => categoryMatches(product.categoria, cat.slug))
+      .map((product) => toCatalogListProduto(product));
   });
 
 export const categoriaProdutosQueryOptions = (slug: string) =>
   queryOptions({
     queryKey: ["produtos", "categoria", slug],
     queryFn: () => getProdutosByCategoria({ data: { slug } }),
+    staleTime: 60_000,
+  });
+
+export const getCatalogProdutos = createServerFn({ method: "GET" })
+  .inputValidator((input?: { q?: string; ofertas?: boolean }) => ({
+    q: typeof input?.q === "string" ? input.q.trim() : "",
+    ofertas: Boolean(input?.ofertas),
+  }))
+  .handler(async ({ data }): Promise<Produto[]> => {
+    let items = await getCachedPublicProducts();
+    if (data.ofertas) {
+      items = items.filter((product) =>
+        hasRealReferencePrice(product.preco_antigo, productDisplayPrice(product)),
+      );
+    }
+    if (data.q) {
+      return items
+        .filter((product) => matchesCatalogSearch(product, data.q))
+        .map((product) => toCatalogListProduto(product, { keepDescription: true }));
+    }
+    return items.map((product) => toCatalogListProduto(product));
+  });
+
+export const catalogProdutosQueryOptions = (filters?: { q?: string; ofertas?: boolean }) => {
+  const q = filters?.q?.trim() ?? "";
+  const ofertas = Boolean(filters?.ofertas);
+  return queryOptions({
+    queryKey: ["produtos", "catalog", q, ofertas],
+    queryFn: () => getCatalogProdutos({ data: { q, ofertas } }),
+    staleTime: 60_000,
+  });
+};
+
+export const searchCatalogSuggestions = createServerFn({ method: "GET" })
+  .inputValidator((input: { q: string }) => ({
+    q: typeof input?.q === "string" ? input.q.trim() : "",
+  }))
+  .handler(async ({ data }): Promise<SearchCatalogSuggestionItem[]> => {
+    if (data.q.length < 2) return [];
+    const products = await getCachedPublicProducts();
+    return products
+      .filter((product) => matchesCatalogSearch(product, data.q))
+      .sort((left, right) => catalogSearchScore(right, data.q) - catalogSearchScore(left, data.q))
+      .slice(0, 4)
+      .map((product) => ({
+        id: product.id,
+        nome: product.nome,
+        slug: product.slug,
+        imagem_url: product.imagem_url,
+        categoria: product.categoria,
+        preco_novo: product.preco_novo,
+      }));
+  });
+
+export const getProdutosByIds = createServerFn({ method: "GET" })
+  .inputValidator((input: { ids: string[] }) => ({
+    ids: Array.isArray(input?.ids)
+      ? [
+          ...new Set(
+            input.ids.filter((id): id is string => typeof id === "string" && Boolean(id.trim())),
+          ),
+        ].slice(0, 10)
+      : [],
+  }))
+  .handler(async ({ data }): Promise<Produto[]> => {
+    if (!data.ids.length) return [];
+    const idSet = new Set(data.ids);
+    const products = await getCachedPublicProducts();
+    return products
+      .filter((product) => idSet.has(product.id))
+      .map((product) => toCatalogListProduto(product));
   });
 
 export const getRelatedProdutos = createServerFn({ method: "GET" })
@@ -473,12 +566,6 @@ export const getRelatedProdutos = createServerFn({ method: "GET" })
     return { id, categoria, preco };
   })
   .handler(async ({ data }): Promise<Produto[]> => {
-    const supabase = createClient<Database>(
-      process.env.SUPABASE_URL!,
-      process.env.SUPABASE_PUBLISHABLE_KEY!,
-      { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
-    );
-
     const sortRelated = (items: Produto[]) =>
       [...items].sort((a, b) => {
         const diffA = Math.abs(a.preco_novo - data.preco);
@@ -488,6 +575,37 @@ export const getRelatedProdutos = createServerFn({ method: "GET" })
         if (orderDiff !== 0) return orderDiff;
         return a.id.localeCompare(b.id, "pt-BR");
       });
+
+    const cached = getFreshCachedPublicProducts();
+    if (cached) {
+      const eligible = cached.filter(
+        (item) =>
+          item.id !== data.id &&
+          item.status_estoque !== "esgotado" &&
+          Boolean(item.imagem_url?.trim()),
+      );
+      const exactMatches = sortRelated(
+        eligible.filter((item) => item.categoria === data.categoria),
+      ).slice(0, 4);
+      if (exactMatches.length >= 4) return exactMatches;
+
+      const parentRoom = CATEGORIES.find((room) => categoryMatches(data.categoria, room.slug));
+      if (!parentRoom) return exactMatches;
+
+      const seenIds = new Set(exactMatches.map((item) => item.id));
+      const roomMatches = sortRelated(
+        eligible.filter(
+          (item) => !seenIds.has(item.id) && categoryMatches(item.categoria, parentRoom.slug),
+        ),
+      );
+      return [...exactMatches, ...roomMatches].slice(0, 4);
+    }
+
+    const supabase = createClient<Database>(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_PUBLISHABLE_KEY!,
+      { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
+    );
 
     const { data: exactRows, error } = await supabase
       .from("produtos")

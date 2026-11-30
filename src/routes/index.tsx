@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
+  catalogProdutosQueryOptions,
   homepageProductsQueryOptions,
-  produtosQueryOptions,
   type HomepageProducts,
   type Produto,
 } from "@/lib/products.functions";
@@ -93,7 +93,9 @@ export const Route = createFileRoute("/")({
   }),
   loader: async ({ context, deps }) => {
     if (deps.catalog) {
-      const catalogProducts = await context.queryClient.ensureQueryData(produtosQueryOptions());
+      const catalogProducts = await context.queryClient.ensureQueryData(
+        catalogProdutosQueryOptions({ q: deps.q, ofertas: deps.ofertas }),
+      );
       return { catalogProducts };
     }
     try {
@@ -102,6 +104,7 @@ export const Route = createFileRoute("/")({
         context.queryClient.ensureQueryData({
           queryKey: ["homepage-banners"],
           queryFn: getHomepageBanners,
+          staleTime: 60_000,
         }),
       ]);
       return { catalogProducts: undefined, homepageData, bannerData };
@@ -285,9 +288,9 @@ function CatalogIndex({
   const navigate = useNavigate({ from: "/" });
   const [rotationDate, setRotationDate] = useState(() => new Date("2000-01-01T12:00:00.000Z"));
   const result = useQuery({
-    ...produtosQueryOptions(),
+    ...catalogProdutosQueryOptions({ q: query, ofertas: offers }),
     ...(initialProducts ? { initialData: initialProducts } : {}),
-    staleTime: 30_000,
+    staleTime: 60_000,
   });
   const produtos = result.data;
   useEffect(() => {
@@ -381,6 +384,7 @@ function HomepageIndex({
   const banners = useQuery({
     queryKey: ["homepage-banners"],
     queryFn: getHomepageBanners,
+    staleTime: 60_000,
     ...(initialBanners ? { initialData: initialBanners } : {}),
   });
   const data: HomepageProducts | undefined = result.data;

@@ -1,5 +1,6 @@
 import type { ContentPage } from "@/lib/operational-config";
 import { Link } from "@tanstack/react-router";
+import { InternalLink } from "@/components/InternalLink";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { MobiliLogo } from "@/components/MobiliLogo";
 import { useHomeConfiguration } from "@/components/HomeConfigurationContext";
@@ -134,7 +135,7 @@ export function HelpContentPage({ page }: { page: ContentPage }) {
           {page.links.length > 0 && (
             <nav className="mt-8 flex max-w-3xl flex-wrap gap-x-6 gap-y-2" aria-label="Links úteis">
               {page.links.map((link, index) => (
-                <a
+                <InternalLink
                   key={`${link.href}-${index}`}
                   href={link.href}
                   className="inline-flex min-h-11 items-center text-sm font-semibold text-deep-green underline underline-offset-4"
@@ -143,7 +144,7 @@ export function HelpContentPage({ page }: { page: ContentPage }) {
                     : {})}
                 >
                   {link.label}
-                </a>
+                </InternalLink>
               ))}
             </nav>
           )}
