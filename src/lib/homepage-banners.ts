@@ -13,12 +13,23 @@ export interface HomepageBanner {
 export type HomepageBannerInput = Omit<HomepageBanner, "updated_at">;
 
 // Approved artwork pair: one independent composition per viewport.
-const bannerImage = (name: string, format: string) =>
-  `https://www.mobimb.com.br/banners/mobi-20261117-${name}-${format}.webp`;
+const bannerImage = (date: string, name: string, format: string) =>
+  `https://www.mobimb.com.br/banners/mobi-${date}-${name}-${format}.webp`;
 export const DEFAULT_HOMEPAGE_BANNERS: HomepageBanner[] = [
   {
     position: 1,
-    image_url: bannerImage("genova", "desktop"),
+    image_url: bannerImage("20261130", "natal", "desktop"),
+    eyebrow: "",
+    title: "Natal Mobi — Conforto para receber bem",
+    subtitle: "",
+    cta_label: "Conheça nossas opções",
+    cta_href: "/produto/alpoim-7334",
+    active: true,
+    updated_at: "",
+  },
+  {
+    position: 2,
+    image_url: bannerImage("20261117", "genova", "desktop"),
     eyebrow: "",
     title: "Sofá Genova retrátil e reclinável — 2,30 m",
     subtitle: "",
@@ -29,8 +40,8 @@ export const DEFAULT_HOMEPAGE_BANNERS: HomepageBanner[] = [
     updated_at: "",
   },
   {
-    position: 2,
-    image_url: bannerImage("sara", "desktop"),
+    position: 3,
+    image_url: bannerImage("20261117", "sara", "desktop"),
     eyebrow: "",
     title: "Sofá Sara com baú — 1,98 m",
     subtitle: "",
@@ -47,7 +58,7 @@ export function approvedBannerArtwork(imageUrl: string) {
   return banner
     ? {
         mobile: imageUrl.replace("-desktop.webp", "-mobile.webp"),
-        background: "#252f27",
+        background: banner.position === 1 ? "#f0eadc" : "#252f27",
       }
     : undefined;
 }

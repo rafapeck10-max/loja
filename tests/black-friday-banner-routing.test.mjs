@@ -1,26 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isSafeBannerDestination } from "../src/lib/banner-drafts.ts";
-import { DEFAULT_HOMEPAGE_BANNERS, resolvePublicBannerHref } from "../src/lib/homepage-banners.ts";
+import {
+  approvedBannerArtwork,
+  DEFAULT_HOMEPAGE_BANNERS,
+  resolvePublicBannerHref,
+} from "../src/lib/homepage-banners.ts";
 import { safeMobiLink } from "../src/lib/operational-config.ts";
 import { buildSitemap } from "../src/lib/sitemap.ts";
 
-test("preserves banner destinations directly without Black Friday rewriting", () => {
+test("preserves banner destinations directly and pairs Natal desktop/mobile artwork", () => {
+  assert.equal(DEFAULT_HOMEPAGE_BANNERS[0].cta_href, "/produto/alpoim-7334");
+  assert.equal(
+    approvedBannerArtwork(DEFAULT_HOMEPAGE_BANNERS[0].image_url)?.mobile,
+    "https://www.mobimb.com.br/banners/mobi-20261130-natal-mobile.webp",
+  );
   assert.equal(
     resolvePublicBannerHref({
       image_url: DEFAULT_HOMEPAGE_BANNERS[0].image_url,
-      title: "Sofá Genova retrátil e reclinável — 2,30 m",
-      cta_href: "/produto/estofado-retratil-reclinavel-genova-230-2x90-molas-ensacadas-veludo-in-6750-6769-230",
+      title: "Natal Mobi — Conforto para receber bem",
+      cta_href: "/produto/alpoim-7334",
     }),
-    "/produto/estofado-retratil-reclinavel-genova-230-2x90-molas-ensacadas-veludo-in-6750-6769-230",
+    "/produto/alpoim-7334",
   );
   assert.equal(
     resolvePublicBannerHref({
       image_url: DEFAULT_HOMEPAGE_BANNERS[1].image_url,
-      title: "Sofás retráteis em promoção",
-      cta_href: "/categoria/sofas",
+      title: "Sofá Genova retrátil e reclinável — 2,30 m",
+      cta_href:
+        "/produto/estofado-retratil-reclinavel-genova-230-2x90-molas-ensacadas-veludo-in-6750-6769-230",
     }),
-    "/categoria/sofas",
+    "/produto/estofado-retratil-reclinavel-genova-230-2x90-molas-ensacadas-veludo-in-6750-6769-230",
   );
 });
 
