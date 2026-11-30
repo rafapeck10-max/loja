@@ -11,8 +11,6 @@ import {
 import type { Produto } from "@/lib/products.functions";
 import { cardQuote } from "@/lib/payment";
 import { productDisplayPrice } from "@/lib/product-display-price";
-import { isBlackFridayProduct } from "@/lib/black-friday";
-import { BlackFridayBadge } from "./BlackFridayBadge";
 import { resolveDisplayOldPrice } from "@/lib/price-reference";
 export { productDisplayPrice } from "@/lib/product-display-price";
 
@@ -31,7 +29,6 @@ export function ProductCard({
   returnSearch?: string;
 }) {
   const price = productDisplayPrice(produto);
-  const blackFriday = isBlackFridayProduct(produto);
   const payment = cardQuote(price, MAX_INSTALLMENTS);
   const saveCatalogReturnPosition = () => {
     if (!returnPage || typeof window === "undefined") return;
@@ -51,7 +48,7 @@ export function ProductCard({
   const hasPricedVariations = (produto.variacoes_preco ?? []).some(
     (variation) => variation.sale_price != null && variation.sale_price > 0,
 );
-  const displayOldPrice = resolveDisplayOldPrice({ oldPrice: hasPricedVariations ? 0 : produto.preco_antigo, currentPrice: price, productKey: produto.slug, isBlackFriday: blackFriday });
+  const displayOldPrice = resolveDisplayOldPrice({ oldPrice: hasPricedVariations ? 0 : produto.preco_antigo, currentPrice: price });
   
   const category = CATEGORIES.find(
     (item) => item.slug !== "sala-de-estar" && categoryMatches(produto.categoria, item.slug),
@@ -87,8 +84,7 @@ export function ProductCard({
           loading="lazy"
         />
       </Link>
-      {blackFriday && <BlackFridayBadge />}
-      {badge && !blackFriday && (
+      {badge && (
         <div className="mobi-badge-row">
           {
             <span className={`mobi-badge mobi-badge-${badge}`}>

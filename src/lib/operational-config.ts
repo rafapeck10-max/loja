@@ -54,7 +54,6 @@ export function safeMobiLink(value: string) {
       (
         [
           "/",
-          "/black-friday",
           "/links",
           "/moveis-nova-iguacu",
           ...REGIONAL_PAGE_PATHS,

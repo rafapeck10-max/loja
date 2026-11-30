@@ -18,17 +18,6 @@ const bannerImage = (name: string, format: string) =>
 export const DEFAULT_HOMEPAGE_BANNERS: HomepageBanner[] = [
   {
     position: 1,
-    image_url: bannerImage("black", "desktop"),
-    eyebrow: "",
-    title: "Black Friday Mobi — confira os modelos",
-    subtitle: "",
-    cta_label: "Confira os modelos",
-    cta_href: "/black-friday",
-    active: true,
-    updated_at: "",
-  },
-  {
-    position: 2,
     image_url: bannerImage("genova", "desktop"),
     eyebrow: "",
     title: "Sofá Genova retrátil e reclinável — 2,30 m",
@@ -40,7 +29,7 @@ export const DEFAULT_HOMEPAGE_BANNERS: HomepageBanner[] = [
     updated_at: "",
   },
   {
-    position: 3,
+    position: 2,
     image_url: bannerImage("sara", "desktop"),
     eyebrow: "",
     title: "Sofá Sara com baú — 1,98 m",
@@ -58,21 +47,15 @@ export function approvedBannerArtwork(imageUrl: string) {
   return banner
     ? {
         mobile: imageUrl.replace("-desktop.webp", "-mobile.webp"),
-        background: banner.position === 1 ? "#0b0b0b" : "#252f27",
+        background: "#252f27",
       }
     : undefined;
 }
 
-/** Resolves public banner destination while legacy DB rows still hold /categoria/sofas for Black Friday. */
+/** Resolves public banner destination. */
 export function resolvePublicBannerHref(
   banner: Pick<HomepageBanner, "image_url" | "title" | "cta_href">,
 ): string {
-  const isBlackFridayBanner =
-    banner.image_url === DEFAULT_HOMEPAGE_BANNERS[0].image_url ||
-    /black\s*friday/i.test(banner.title);
-  if (isBlackFridayBanner && banner.cta_href === "/categoria/sofas") {
-    return "/black-friday";
-  }
   return banner.cta_href;
 }
 

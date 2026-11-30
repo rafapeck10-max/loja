@@ -5,33 +5,14 @@ import { DEFAULT_HOMEPAGE_BANNERS, resolvePublicBannerHref } from "../src/lib/ho
 import { safeMobiLink } from "../src/lib/operational-config.ts";
 import { buildSitemap } from "../src/lib/sitemap.ts";
 
-test("routes legacy Black Friday hero banner from /categoria/sofas to /black-friday", () => {
+test("preserves banner destinations directly without Black Friday rewriting", () => {
   assert.equal(
     resolvePublicBannerHref({
       image_url: DEFAULT_HOMEPAGE_BANNERS[0].image_url,
-      title: "Black Friday Mobi — confira os modelos",
-      cta_href: "/categoria/sofas",
+      title: "Sofá Genova retrátil e reclinável — 2,30 m",
+      cta_href: "/produto/estofado-retratil-reclinavel-genova-230-2x90-molas-ensacadas-veludo-in-6750-6769-230",
     }),
-    "/black-friday",
-  );
-  assert.equal(
-    resolvePublicBannerHref({
-      image_url: "https://www.mobimb.com.br/banners/outro-banner.webp",
-      title: "Campanha Black Friday Mobi",
-      cta_href: "/categoria/sofas",
-    }),
-    "/black-friday",
-  );
-});
-
-test("preserves custom banner destinations and non-Black-Friday category links", () => {
-  assert.equal(
-    resolvePublicBannerHref({
-      image_url: DEFAULT_HOMEPAGE_BANNERS[0].image_url,
-      title: "Black Friday Mobi",
-      cta_href: "/produto/alpoim-9602",
-    }),
-    "/produto/alpoim-9602",
+    "/produto/estofado-retratil-reclinavel-genova-230-2x90-molas-ensacadas-veludo-in-6750-6769-230",
   );
   assert.equal(
     resolvePublicBannerHref({
@@ -43,11 +24,11 @@ test("preserves custom banner destinations and non-Black-Friday category links",
   );
 });
 
-test("allows /black-friday in public banner destinations, operational links, and sitemap", () => {
-  assert.equal(isSafeBannerDestination("/black-friday"), true);
-  assert.equal(safeMobiLink("/black-friday"), true);
-  assert.equal(safeMobiLink("https://www.mobimb.com.br/black-friday"), true);
+test("excludes /black-friday from public banner destinations, operational links, and sitemap", () => {
+  assert.equal(isSafeBannerDestination("/black-friday"), false);
+  assert.equal(safeMobiLink("/black-friday"), false);
+  assert.equal(safeMobiLink("https://www.mobimb.com.br/black-friday"), false);
 
   const xml = buildSitemap([{ slug: "sofa-teste", categoria: "Sofás" }]);
-  assert.match(xml, /https:\/\/www\.mobimb\.com\.br\/black-friday</);
+  assert.doesNotMatch(xml, /https:\/\/www\.mobimb\.com\.br\/black-friday</);
 });
