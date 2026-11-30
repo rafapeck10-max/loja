@@ -28,7 +28,6 @@ export function buildSitemap(products: SitemapProduct[]) {
   const urlEntries = new Map<string, string | undefined>();
   for (const staticPath of [
     "/",
-    "/black-friday",
     "/moveis-nova-iguacu",
     ...REGIONAL_PAGE_PATHS,
     "/moveis-pagamento-na-entrega",

@@ -68,7 +68,6 @@ export function isSafeBannerDestination(value: string): boolean {
       (
         [
           "/",
-          "/black-friday",
           "/links",
           "/moveis-nova-iguacu",
           ...REGIONAL_PAGE_PATHS,
