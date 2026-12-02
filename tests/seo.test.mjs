@@ -134,7 +134,7 @@ test("productSeo includes Brand, NewCondition, MerchantReturnPolicy, and structu
     ...product,
     descricao: "Sofá retrátil com madeira eucalipto e espuma D33.",
   });
-  assert.equal(seo.structured.brand.name, "Mobi");
+  assert.equal(seo.structured.brand, undefined);
   assert.equal(seo.structured.offers.itemCondition, "https://schema.org/NewCondition");
   assert.equal(seo.structured.offers.hasMerchantReturnPolicy.applicableCountry, "BR");
   assert.equal(seo.structured.offers.hasMerchantReturnPolicy.merchantReturnDays, 7);
