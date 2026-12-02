@@ -11,6 +11,7 @@ import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { cartPaymentLine, orderPaymentSummary, orderWhatsAppMessage } from "@/lib/cart-payment";
 import { trackBeginCheckout, trackOrderSubmitted, trackWhatsAppClick } from "@/lib/analytics";
 import {
+  evaluateCepCoverage,
   formatCep,
   lookupCepWithCoverage,
   normalizeCepDigits,
@@ -122,7 +123,7 @@ export function CartDrawer() {
     }
   };
 
-  const validate = () => {
+  const validate = (requireDeliveryCoverage = false) => {
     const errs: Record<string, string> = {};
     if (!form.nome.trim() || form.nome.trim().length < 2) errs.nome = "Informe seu nome";
     else if (form.nome.trim().length > 100) errs.nome = "Nome muito longo";
@@ -134,6 +135,14 @@ export function CartDrawer() {
     if (!form.bairro.trim() || form.bairro.trim().length < 2) errs.bairro = "Informe o bairro";
     else if (form.bairro.trim().length > 100) errs.bairro = "Bairro muito longo";
     if (!form.cidade.trim() || form.cidade.trim().length < 2) errs.cidade = "Informe a cidade";
+    if (requireDeliveryCoverage) {
+      const coverage = evaluateCepCoverage(form.cep);
+      if (coverage.status !== "eligible") errs.cep = coverage.message;
+      else if (checkingCep) errs.cep = "Aguarde a consulta do CEP.";
+      else if (!cepCoverage || cepCoverage.digits !== coverage.digits) {
+        errs.cep = "Consulte o CEP antes de confirmar o pedido.";
+      } else if (cepCoverage.status !== "eligible") errs.cep = cepCoverage.message;
+    }
     setErrors(errs);
     const firstInvalid = Object.keys(errs)[0];
     if (firstInvalid) document.getElementById(`checkout-${firstInvalid}`)?.focus();
@@ -141,7 +150,7 @@ export function CartDrawer() {
   };
 
   const confirmOnSiteOrder = async () => {
-    if (!validate() || submitting || items.length === 0) return;
+    if (!validate(true) || submitting || items.length === 0) return;
     setSubmitting(true);
     try {
       const result = await createStoreOrder({
@@ -372,7 +381,7 @@ export function CartDrawer() {
                     </strong>
                   </div>
                   <p className="mb-4 flex items-center justify-center gap-2 text-center text-[11px] font-medium text-text-light">
-                    <Truck className="h-3.5 w-3.5 shrink-0 text-gold" /> Frete grátis em até 7 dias
+                    <Truck className="h-3.5 w-3.5 shrink-0 text-gold" /> Frete grátis na área atendida, até 7 dias úteis
                     úteis na região atendida (raio de 30 km de Nova Iguaçu, exceto Belford Roxo e
                     áreas com restrição de acesso).
                   </p>
@@ -455,11 +464,14 @@ export function CartDrawer() {
                       htmlFor="checkout-cep"
                       className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-cacau"
                     >
-                      CEP (preenche o endereço e confirma o frete grátis)
+                      CEP * (verifica cobertura e frete grátis)
                     </label>
                     <div className="flex gap-2">
                       <input
                         id="checkout-cep"
+                        required
+                        aria-invalid={Boolean(errors.cep)}
+                        aria-describedby={errors.cep ? "checkout-cep-error" : undefined}
                         inputMode="numeric"
                         autoComplete="postal-code"
                         value={form.cep}
@@ -485,7 +497,12 @@ export function CartDrawer() {
                         {checkingCep ? "..." : "Buscar"}
                       </button>
                     </div>
-                    {cepCoverage && (
+                    {errors.cep && (
+                      <p id="checkout-cep-error" role="alert" className="mt-2 text-xs text-destructive">
+                        {errors.cep}
+                      </p>
+                    )}
+                    {cepCoverage && cepCoverage.digits === normalizeCepDigits(form.cep) && (
                       <p
                         role="status"
                         className={`mt-2 rounded border px-3 py-2 text-xs leading-relaxed ${
@@ -696,7 +713,7 @@ export function CartDrawer() {
                 </div>
                 <p className="text-sm leading-relaxed text-cacau">
                   Recebemos seu pedido com pagamento na entrega ({confirmedOrder?.formaPagamento}).
-                  Nossa equipe confirmará disponibilidade, frete e horário de entrega pelo WhatsApp{" "}
+                  Frete grátis na área validada pelo CEP. Nossa equipe entrará em contato para confirmar acesso à rua e combinar a entrega pelo WhatsApp{" "}
                   <strong>{form.telefone}</strong>.
                 </p>
                 {confirmedOrder && (
@@ -722,7 +739,7 @@ export function CartDrawer() {
                     rel="noreferrer"
                     className="flex min-h-12 w-full items-center justify-center gap-2 bg-whatsapp py-3.5 text-sm font-bold uppercase tracking-[1.2px] text-white no-underline hover:brightness-110"
                   >
-                    <WhatsAppIcon className="h-5 w-5" /> Enviar protocolo no WhatsApp
+                    <WhatsAppIcon className="h-5 w-5" /> Enviar protocolo no WhatsApp (opcional)
                   </a>
                 )}
                 <button
