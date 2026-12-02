@@ -6,7 +6,7 @@ export const PUBLIC_HELP_PAGES: readonly ContentPage[] = [
     id: "comprar",
     title: "Como comprar na Mobi",
     slug: "como-comprar",
-    body: "A Mobi atende online a partir de Nova Iguaçu, sem loja física aberta ao público.\n\nEscolha os móveis no catálogo, confira fotos, medidas e valores (à vista no Pix/dinheiro ou no cartão) e adicione ao carrinho. No checkout do site você informa seu endereço de entrega, seleciona a forma de pagamento na entrega e gera seu protocolo de pedido.\n\nO frete é grátis nas localidades atendidas dentro de um raio de até 30 km a partir do bairro Botafogo, em Nova Iguaçu (exceto Belford Roxo e áreas com barricadas ou restrição de acesso). Nossa equipe confirma disponibilidade, elegibilidade do endereço e janela de entrega pelo WhatsApp.",
+    body: "A Mobi atende online a partir de Nova Iguaçu, sem loja física aberta ao público.\n\nEscolha os móveis no catálogo, confira fotos, medidas e valores (à vista no Pix/dinheiro ou no cartão) e adicione ao carrinho. No checkout do site você informa seu endereço de entrega, seleciona a forma de pagamento na entrega e gera seu protocolo de pedido.\n\nO frete é grátis nas localidades atendidas dentro de um raio de até 30 km a partir do bairro Botafogo, em Nova Iguaçu (exceto Belford Roxo e áreas com barricadas ou restrição de acesso). A cobertura é verificada pelo CEP antes de registrar o pedido. A equipe entra em contato para confirmar acesso à rua e combinar a entrega.",
     status: "review",
     reviewedAt: "2026-11-18T09:00:00Z",
     faqs: [
@@ -30,14 +30,14 @@ export const PUBLIC_HELP_PAGES: readonly ContentPage[] = [
     id: "entrega",
     title: "Entrega e montagem",
     slug: "entrega-e-montagem",
-    body: "Entregamos com frete grátis nas localidades atendidas dentro de um raio de até 30 km a partir do bairro Botafogo, em Nova Iguaçu – RJ: Nova Iguaçu, Mesquita, Nilópolis, São João de Meriti, Duque de Caxias, Queimados, Japeri, Paracambi, Seropédica e bairros próximos das Zonas Norte e Oeste do Rio de Janeiro (como Anchieta, Pavuna, Irajá, Madureira, Méier, Penha, Ilha do Governador, Realengo, Bangu, Campo Grande e Jacarepaguá).\n\nExceções de cobertura: não realizamos entregas em Belford Roxo nem em endereços situados em áreas de risco, vias com barricadas/bloqueios ou locais com restrição de acesso e segurança para a equipe de entrega. A elegibilidade do logradouro e a janela de entrega são confirmadas pelo WhatsApp após o registro do pedido.\n\nOs móveis seguem embalados de fábrica para montagem por profissional qualificado conforme o manual do fabricante. Caso precise de indicação de montador na região, solicite orientação pelo WhatsApp antes ou após a entrega.",
+    body: "Entregamos com frete grátis nas localidades atendidas dentro de um raio de até 30 km a partir do bairro Botafogo, em Nova Iguaçu – RJ: Nova Iguaçu, Mesquita, Nilópolis, São João de Meriti, Duque de Caxias, Queimados, Japeri, Paracambi, Seropédica e bairros próximos das Zonas Norte e Oeste do Rio de Janeiro (como Anchieta, Pavuna, Irajá, Madureira, Méier, Penha, Ilha do Governador, Realengo, Bangu, Campo Grande e Jacarepaguá).\n\nExceções de cobertura: não realizamos entregas em Belford Roxo nem em endereços situados em áreas de risco, vias com barricadas/bloqueios ou locais com restrição de acesso e segurança para a equipe de entrega. A cobertura é verificada pelo CEP antes do registro do pedido. A confirmação de acesso livre à rua e a janela de entrega são combinadas com a equipe.\n\nOs móveis seguem embalados de fábrica para montagem por profissional qualificado conforme o manual do fabricante. Caso precise de indicação de montador na região, solicite orientação pelo WhatsApp antes ou após a entrega.",
     status: "review",
     reviewedAt: "2026-11-18T09:00:00Z",
     faqs: [
       {
         question: "Como confirmo se meu CEP tem entrega com frete grátis e qual o prazo?",
         answer:
-          "Registre seu pedido no site ou informe seu endereço completo, bairro e CEP pelo WhatsApp para confirmarmos a cobertura dentro do raio de 30 km de Botafogo (Nova Iguaçu), sem restrições de acesso, e informarmos a janela de entrega.",
+          "Consulte o CEP no carrinho para verificar a cobertura e o frete grátis antes de registrar o pedido. O prazo na área atendida é de até 7 dias úteis, sujeito à confirmação de acesso livre à rua.",
       },
       {
         question: "A montagem está incluída no preço?",
