@@ -1,0 +1,22 @@
+name: Merchant compliance
+on:
+  pull_request:
+    paths:
+      - 'src/lib/**'
+      - 'src/components/CartDrawer.tsx'
+      - 'tests/**'
+      - '.github/workflows/merchant-compliance.yml'
+  push:
+    branches:
+      - 'fix/merchant-compliance-20261202'
+permissions:
+  contents: read
+jobs:
+  merchant-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --experimental-strip-types --test tests/merchant-feed.test.mjs tests/seo.test.mjs tests/delivery-coverage.test.mjs
