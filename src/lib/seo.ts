@@ -370,7 +370,6 @@ export function productSeo(product: SeoProduct) {
       description,
       url,
       image,
-      brand: { "@type": "Brand", name: "Mobi" },
       category: product.categoria,
       ...(sku ? { sku } : {}),
       ...(cleanColors.length ? { color: cleanColors.join(", ") } : {}),
