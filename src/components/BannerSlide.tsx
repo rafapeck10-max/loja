@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ImageWithFallback } from "./ImageWithFallback";
+import { InternalLink } from "./InternalLink";
 import {
   approvedBannerArtwork,
   resolvePublicBannerHref,
@@ -48,7 +49,7 @@ export function BannerSlide({
           fetchPriority="high"
         />
       </picture>
-      {href && <a className="mobi-hero-art-link" href={href} aria-label={alt} />}
+      {href && <InternalLink className="mobi-hero-art-link" href={href} aria-label={alt} />}
       {children}
     </section>
   );

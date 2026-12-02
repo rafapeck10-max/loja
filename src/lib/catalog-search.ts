@@ -554,6 +554,7 @@ export function matchesCatalogDimensions(product: SearchProduct, query: string) 
 }
 
 export function matchesCatalogSearch(product: SearchProduct, query: string): boolean {
+  if (!query.trim()) return true;
   const { terms, dimensions, intentWords } = extractQuery(query);
   const text = normalize(sourceText(product));
   const categoryMatchesForTerm = (term: string) =>

@@ -4,7 +4,7 @@
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { defineConfig, type LovableViteTanstackOptions } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   vite: {
@@ -19,4 +19,25 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  nitro: {
+    vercel: {
+      functions: {
+        regions: ["gru1"],
+      },
+    },
+    routeRules: {
+      "/banners/**": {
+        headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" },
+      },
+      "/mobi-logo-approved.png": {
+        headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" },
+      },
+      "/mobi-icon.png": {
+        headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" },
+      },
+      "/apple-touch-icon.png": {
+        headers: { "cache-control": "public, max-age=604800, stale-while-revalidate=86400" },
+      },
+    },
+  } as LovableViteTanstackOptions["nitro"],
 });
