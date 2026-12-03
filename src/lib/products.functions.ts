@@ -549,10 +549,45 @@ export const getProdutosByIds = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<Produto[]> => {
     if (!data.ids.length) return [];
     const idSet = new Set(data.ids);
-    const products = await getCachedPublicProducts();
-    return products
-      .filter((product) => idSet.has(product.id))
-      .map((product) => toCatalogListProduto(product));
+    const cached = getFreshCachedPublicProducts();
+    // Reuse a full catalog read only when one is already available or in progress.
+    const existing = cached ?? (publicCatalogInFlight ? await publicCatalogInFlight : null);
+    if (existing) {
+      return existing
+        .filter((product) => idSet.has(product.id))
+        .map((product) => toCatalogListProduto(product));
+    }
+
+    // An isolated lookup must not download the entire catalog on a cold instance.
+    // Invalid IDs previously matched nothing; avoid sending them to the UUID filter.
+    const ids = data.ids.filter((id) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id),
+    );
+    if (!ids.length) return [];
+    const supabase = createClient<Database>(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_PUBLISHABLE_KEY!,
+      { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
+    );
+    const result = await readWithOptionalProductColumns(async ({ withCuration, withBundles }) => {
+      const columns = withCuration
+        ? withBundles ? PRODUCT_SELECT : PRODUCT_SELECT_CURATION
+        : withBundles ? PRODUCT_SELECT_WITH_BUNDLES : PRODUCT_SELECT_BASE;
+      const { data: rows, error } = await supabase
+        .from("produtos")
+        .select(columns)
+        .in("id", ids)
+        .gt("preco_atacado", 0)
+        .gt("preco_atual", 0)
+        .neq("url_imagem", "")
+        .order("ordem", { ascending: true })
+        .order("id", { ascending: true });
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
+      return ((rows ?? []) as unknown as BasicPublicProductRow[]).filter(
+        (row) => row.url_imagem?.trim(),
+      );
+    });
+    return result.value.map((row) => toCatalogListProduto(mapProduto(row, result.withCuration)));
   });
 
 export const getRelatedProdutos = createServerFn({ method: "GET" })
