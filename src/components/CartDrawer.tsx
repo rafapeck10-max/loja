@@ -381,9 +381,9 @@ export function CartDrawer() {
                     </strong>
                   </div>
                   <p className="mb-4 flex items-center justify-center gap-2 text-center text-[11px] font-medium text-text-light">
-                    <Truck className="h-3.5 w-3.5 shrink-0 text-gold" /> Frete grátis na área atendida, até 7 dias úteis
-                    úteis na região atendida (raio de 30 km de Nova Iguaçu, exceto Belford Roxo e
-                    áreas com restrição de acesso).
+                    <Truck className="h-3.5 w-3.5 shrink-0 text-gold" /> Frete grátis na área
+                    atendida em até 7 dias úteis (raio de 30 km de Nova Iguaçu, exceto Belford Roxo
+                    e áreas com restrição de acesso).
                   </p>
                   <button
                     onClick={openCheckout}
@@ -498,7 +498,11 @@ export function CartDrawer() {
                       </button>
                     </div>
                     {errors.cep && (
-                      <p id="checkout-cep-error" role="alert" className="mt-2 text-xs text-destructive">
+                      <p
+                        id="checkout-cep-error"
+                        role="alert"
+                        className="mt-2 text-xs text-destructive"
+                      >
                         {errors.cep}
                       </p>
                     )}
@@ -713,7 +717,8 @@ export function CartDrawer() {
                 </div>
                 <p className="text-sm leading-relaxed text-cacau">
                   Recebemos seu pedido com pagamento na entrega ({confirmedOrder?.formaPagamento}).
-                  Frete grátis na área validada pelo CEP. Nossa equipe entrará em contato para confirmar acesso à rua e combinar a entrega pelo WhatsApp{" "}
+                  Frete grátis na área validada pelo CEP. Nossa equipe entrará em contato para
+                  confirmar acesso à rua e combinar a entrega pelo WhatsApp{" "}
                   <strong>{form.telefone}</strong>.
                 </p>
                 {confirmedOrder && (

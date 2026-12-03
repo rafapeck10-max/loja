@@ -330,6 +330,35 @@ export function productSeo(product: SeoProduct) {
     returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
     merchantReturnDays: 7,
     returnMethod: "https://schema.org/ReturnByMail",
+    returnFees: "https://schema.org/FreeReturn",
+  };
+  const shippingDetails = {
+    "@type": "OfferShippingDetails",
+    shippingRate: {
+      "@type": "MonetaryAmount",
+      value: 0,
+      currency: "BRL",
+    },
+    shippingDestination: {
+      "@type": "DefinedRegion",
+      addressCountry: "BR",
+      addressRegion: "RJ",
+    },
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      handlingTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 2,
+        unitCode: "DAY",
+      },
+      transitTime: {
+        "@type": "QuantitativeValue",
+        minValue: 1,
+        maxValue: 7,
+        unitCode: "DAY",
+      },
+    },
   };
   const schemaAvailability =
     product.status_estoque === "disponivel"
@@ -343,6 +372,7 @@ export function productSeo(product: SeoProduct) {
     itemCondition: "https://schema.org/NewCondition",
     seller: { "@id": `${SITE_URL}/#organization` },
     hasMerchantReturnPolicy: merchantReturnPolicy,
+    shippingDetails,
     ...(schemaAvailability ? { availability: schemaAvailability } : {}),
     ...(prices.length > 1
       ? {
