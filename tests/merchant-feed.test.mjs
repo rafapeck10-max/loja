@@ -50,9 +50,9 @@ test("buildMerchantFeedTsv includes confirmed stocks, syncs prices, and skips un
   assert.equal(row1[idx("availability")], "in_stock");
   assert.equal(row1[idx("price")], "1999.00 BRL");
   assert.equal(row1[idx("condition")], "new");
-  assert.equal(row1[idx("identifier_exists")], "yes");
-  assert.equal(row1[idx("brand")], "Mobi");
-  assert.equal(row1[idx("mpn")], "9750");
+  assert.equal(row1[idx("identifier_exists")], "");
+  assert.equal(row1[idx("brand")], "");
+  assert.equal(row1[idx("mpn")], "");
   assert.equal(row1[idx("additional_image_link")], "https://example.com/roma-2.jpg");
   assert.doesNotMatch(row1[idx("description")], /Fornecedor|Custo|900/);
 
@@ -73,7 +73,7 @@ test("buildMerchantFeedTsv includes confirmed stocks, syncs prices, and skips un
   const row2 = lines[2].split("\t");
   assert.equal(row2[idx("availability")], "out_of_stock");
   assert.equal(row2[idx("price")], "1850.00 BRL");
-  assert.equal(row2[idx("identifier_exists")], "no");
+  assert.equal(row2[idx("identifier_exists")], "");
   assert.equal(row2[idx("brand")], "");
   assert.equal(row2[idx("mpn")], "");
 });
@@ -86,6 +86,7 @@ test("productSeo syncs Schema.org availability only for verified stock states", 
     status_estoque: "disponivel",
   });
   assert.equal(inStock.structured.offers.availability, "https://schema.org/InStock");
+  assert.equal(inStock.structured.brand, undefined);
 
   const outOfStock = productSeo({
     ...sampleBase,

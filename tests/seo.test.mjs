@@ -129,15 +129,25 @@ test("SKU estruturado aceita apenas identificador único válido", () => {
   }
 });
 
-test("productSeo includes Brand, NewCondition, MerchantReturnPolicy, and structured dimensions", () => {
+test("productSeo includes NewCondition, MerchantReturnPolicy, shippingDetails, and structured dimensions", () => {
   const seo = productSeo({
     ...product,
     descricao: "Sofá retrátil com madeira eucalipto e espuma D33.",
   });
-  assert.equal(seo.structured.brand.name, "Mobi");
+  assert.equal(seo.structured.brand, undefined);
   assert.equal(seo.structured.offers.itemCondition, "https://schema.org/NewCondition");
   assert.equal(seo.structured.offers.hasMerchantReturnPolicy.applicableCountry, "BR");
   assert.equal(seo.structured.offers.hasMerchantReturnPolicy.merchantReturnDays, 7);
+  assert.equal(
+    seo.structured.offers.hasMerchantReturnPolicy.returnFees,
+    "https://schema.org/FreeReturn",
+  );
+  assert.equal(seo.structured.offers.shippingDetails["@type"], "OfferShippingDetails");
+  assert.equal(seo.structured.offers.shippingDetails.shippingRate.value, 0);
+  assert.equal(seo.structured.offers.shippingDetails.shippingRate.currency, "BRL");
+  assert.equal(seo.structured.offers.shippingDetails.shippingDestination.addressCountry, "BR");
+  assert.equal(seo.structured.offers.shippingDetails.shippingDestination.addressRegion, "RJ");
+  assert.equal(seo.structured.offers.shippingDetails.deliveryTime.transitTime.maxValue, 7);
   assert.equal(seo.structured.width.value, 200);
   assert.equal(seo.structured.width.unitCode, "CMT");
   assert.equal(seo.structured.height.value, 95);

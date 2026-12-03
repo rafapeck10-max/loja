@@ -4,7 +4,7 @@ import {
   getCatalogMaterials,
 } from "./catalog-search.ts";
 import { parseProductPublicCopy, publicDescription } from "./product-copy.ts";
-import { normalizeHttpUrl, structuredSku } from "./seo.ts";
+import { normalizeHttpUrl } from "./seo.ts";
 import { SITE_URL } from "./site-metadata.ts";
 
 export interface MerchantFeedProduct {
@@ -112,7 +112,6 @@ export function buildMerchantFeedTsv(products: ReadonlyArray<MerchantFeedProduct
       ),
     ].slice(0, 10);
 
-    const sku = structuredSku(product.sku);
     const colors = getCatalogColors({
       nome: product.nome,
       categoria: product.categoria,
@@ -137,9 +136,10 @@ export function buildMerchantFeedTsv(products: ReadonlyArray<MerchantFeedProduct
         product.status_estoque === "disponivel" ? "in_stock" : "out_of_stock",
         `${effectivePrice.toFixed(2)} BRL`,
         "new",
-        sku ? "yes" : "no",
-        sku ? "Mobi" : "",
-        sku ?? "",
+        // Identifiers are unverified; do not claim they do not exist or use retailer SKU as MPN.
+        "",
+        "",
+        "",
         sanitizeTsvCell(product.categoria, 150),
         sanitizeTsvCell(colors.slice(0, 3).join("/"), 100),
         sanitizeTsvCell(materials.slice(0, 3).join("/"), 200),

@@ -4,6 +4,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { orderPaymentSummary, orderWhatsAppMessage } from "./cart-payment.ts";
 import { MAX_INSTALLMENTS, WHATSAPP_NUMBER } from "./constants.ts";
 import { cardQuote } from "./payment.ts";
+import { evaluateCepCoverage, lookupCepWithCoverage } from "./delivery-coverage.ts";
 
 export type OrderStatus = "novo" | "em_atendimento" | "concluido" | "cancelado";
 
@@ -108,7 +109,9 @@ export const createStoreOrder = createServerFn({ method: "POST" })
     if (rua.length < 3 || rua.length > 220) throw new Error("Informe rua e número válidos.");
     if (bairro.length < 2 || bairro.length > 120) throw new Error("Informe o bairro.");
     if (cidade.length < 2 || cidade.length > 120) throw new Error("Informe a cidade.");
-    if (cep.length > 16) throw new Error("CEP inválido.");
+    if (!/^\d{5}-?\d{3}$/.test(cep)) throw new Error("Informe um CEP válido com 8 dígitos.");
+    const coverage = evaluateCepCoverage(cep);
+    if (coverage.status !== "eligible") throw new Error(coverage.message);
     if (!ALLOWED_PAYMENTS.has(pagamento)) {
       throw new Error("Selecione uma forma de pagamento na entrega.");
     }
@@ -145,6 +148,8 @@ export const createStoreOrder = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }) => {
+    const coverage = await lookupCepWithCoverage(data.cep);
+    if (coverage.status !== "eligible") throw new Error(coverage.message);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const productIds = [...new Set(data.items.map((item) => item.id))];
     const { data: rows, error: productsError } = await supabaseAdmin
@@ -167,7 +172,7 @@ export const createStoreOrder = createServerFn({ method: "POST" })
       ) {
         throw new Error("Um dos itens selecionados não está disponível no catálogo.");
       }
-      if (row.status_estoque === "esgotado") {
+      if (row.status_estoque !== "disponivel") {
         throw new Error(`O produto "${row.nome}" está indisponível no momento.`);
       }
       const unitPix =
