@@ -15,6 +15,7 @@ import {
 } from "./product-bundles.ts";
 import { invalidatePublicCatalogCache } from "./products.functions";
 import { invalidateHomepageBannersCache } from "./homepage-banners.functions";
+import { galleryArrayFilter, planGalleryRow, validateGalleryRows } from "./admin-gallery-batch";
 
 export interface ProdutoInput {
   id: string;
@@ -805,6 +806,74 @@ export const upsertProduto = createServerFn({ method: "POST" })
     if (!inserted) throw new Error("Erro ao salvar produto no banco.");
     invalidatePublicCatalogCache();
     return { ok: true as const, id: inserted.id, duplicate: Boolean(existing) };
+  });
+
+const batchGalleryColumns = "id,sku,slug,nome,url_imagem,imagens" as const;
+
+export const adminGalleryBatch = createServerFn({ method: "POST" })
+  .inputValidator((input: { password: string; rows: unknown; confirm?: string }) => ({
+    password: String(input?.password ?? ""),
+    rows: input?.rows,
+    confirm: String(input?.confirm ?? ""),
+  }))
+  .handler(async ({ data }) => {
+    checkPassword(data.password);
+    const rows = validateGalleryRows(data.rows);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin
+      .from("produtos")
+      .select(batchGalleryColumns)
+      .in(
+        "id",
+        rows.map((row) => row.id),
+      );
+    if (result.error) throw new Error(result.error.message);
+    const byId = new Map(result.data.map((row) => [row.id, row]));
+    const plans = rows.map((row) => ({ row, plan: planGalleryRow(row, byId.get(row.id)) }));
+    const checksum = createHash("sha256").update(JSON.stringify(plans)).digest("hex");
+    if (data.confirm && data.confirm !== checksum) {
+      throw new Error("A galeria mudou. Revise uma nova prévia antes de publicar.");
+    }
+    const results = [];
+    let changed = false;
+    for (const { row, plan } of plans) {
+      const item = {
+        id: row.id,
+        sku: row.sku,
+        slug: row.slug,
+        nome: plan.current?.nome ?? "",
+        cover: plan.current?.url_imagem ?? null,
+        added: plan.added,
+        before: plan.before,
+        after: plan.after,
+        status: plan.status as string,
+      };
+      if (data.confirm && plan.status === "ready" && plan.current) {
+        const old = plan.current;
+        const update = supabaseAdmin
+          .from("produtos")
+          .update({ imagens: [...(old.imagens ?? []), ...plan.added] })
+          .eq("id", row.id)
+          .eq("sku", row.sku)
+          .eq("slug", row.slug)
+          .eq("nome", old.nome)
+          .eq("url_imagem", old.url_imagem!);
+        const compare =
+          old.imagens === null
+            ? update.is("imagens", null)
+            : update.filter("imagens", "eq", galleryArrayFilter(old.imagens));
+        try {
+          const { data: applied, error } = await compare.select("id").maybeSingle();
+          item.status = error ? "error" : applied ? "published" : "conflict";
+          if (applied && !error) changed = true;
+        } catch {
+          item.status = "unconfirmed";
+        }
+      }
+      results.push(item);
+    }
+    if (data.confirm) invalidatePublicCatalogCache();
+    return { checksum, results, changed };
   });
 
 export const quickUpdateProductPrice = createServerFn({ method: "POST" })
