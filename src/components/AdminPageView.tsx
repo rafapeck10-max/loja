@@ -56,6 +56,7 @@ import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { ProductThumbnail, ProductIdentity } from "@/components/admin/ProductThumbnail";
 import { SupplierPricingPanel } from "@/components/admin/SupplierPricingPanel";
 import { ScrapedImportsPanel } from "@/components/admin/ScrapedImportsPanel";
+import { GalleryBatchPanel } from "@/components/admin/GalleryBatchPanel";
 import { GoogleShoppingPanel } from "@/components/admin/GoogleShoppingPanel";
 import { StoreOrdersPanel } from "@/components/admin/StoreOrdersPanel";
 import { createRemoteStudioTransport } from "@/lib/admin-studio-remote";
@@ -848,6 +849,9 @@ export function AdminDashboard({
             <Plus size={16} aria-hidden="true" /> Novo produto
           </button>
         </div>
+      )}
+      {workspaceTab === "produtos" && !demonstration && (
+        <GalleryBatchPanel password={password} onChanged={refresh} />
       )}
       {storageMode.isError && (
         <div role="alert" className="pm-note">
