@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
   ShoppingCart,
+  Heart,
   Menu,
   MapPin,
   MessageCircle,
@@ -25,6 +26,7 @@ import { InternalLink } from "@/components/InternalLink";
 import { useHomeConfiguration } from "./HomeConfigurationContext";
 import { MobiliLogo } from "@/components/MobiliLogo";
 import { useCart } from "@/lib/cart-context";
+import { useFavorites } from "@/lib/favorites-context";
 import { useUI } from "@/lib/ui-context";
 
 const SEARCH_HISTORY_KEY = "mobi:store-search-history:v1";
@@ -52,6 +54,7 @@ export function Header() {
   const configuration = useHomeConfiguration();
   const isAdmin = useRouterState({ select: (state) => state.location.pathname === "/admin" });
   const { count, openCart, closeCart } = useCart();
+  const { favorites, openFavorites } = useFavorites();
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const header = headerRef.current;
@@ -332,6 +335,21 @@ export function Header() {
               <BookOpen size={16} strokeWidth={1.8} aria-hidden="true" />
               <span>Catálogo</span>
             </Link>
+          )}
+          {!isAdmin && (
+            <button
+              type="button"
+              className="mobi-header-favorites"
+              onClick={() => {
+                closeMenu();
+                closeCart();
+                openFavorites();
+              }}
+              aria-label={`Favoritos com ${favorites.length} ${favorites.length === 1 ? "produto salvo" : "produtos salvos"}`}
+            >
+              <Heart size={21} aria-hidden="true" />
+              {favorites.length > 0 && <span className="mobi-cart-count">{favorites.length}</span>}
+            </button>
           )}
           {
             <button

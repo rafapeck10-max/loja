@@ -3,17 +3,19 @@ import { useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   Expand,
-  MessageCircle,
+  Heart,
   Minus,
   MoveDown,
   MoveHorizontal,
   Plus,
   Ruler,
   Share2,
+  ShieldCheck,
   ShoppingCart,
   Truck,
   X,
@@ -23,6 +25,8 @@ import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductPriceDisplay } from "@/components/ProductPriceDisplay";
 import { CepCoverageChecker } from "@/components/CepCoverageChecker";
+import { RecentlyViewedSection } from "@/components/RecentlyViewedSection";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { resolveDisplayOldPrice } from "@/lib/price-reference";
 import {
   categoryMatches,
@@ -32,6 +36,7 @@ import {
   WHATSAPP_URL,
 } from "@/lib/constants";
 import { useCart } from "@/lib/cart-context";
+import { useFavorites } from "@/lib/favorites-context";
 import { parseProductPublicCopy, type DescriptionBlock } from "@/lib/product-copy";
 import { cleanCatalogMeasurementText, isNoiseColorToken } from "@/lib/catalog-search";
 import { cardQuote } from "@/lib/payment";
@@ -115,6 +120,8 @@ export function ProductDetailView({
   returnSearch,
 }: ProductDetailViewProps) {
   const { addItem, openCart } = useCart();
+  const { isFavorite, toggleFavorite, trackRecentProduct } = useFavorites();
+  const saved = isFavorite(product.id);
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [selectedSku, setSelectedSku] = useState<string | null>(null);
@@ -262,7 +269,25 @@ export function ProductDetailView({
       category: product.categoria,
       price: product.preco_novo,
     });
-  }, [product.id, product.nome, product.categoria, product.preco_novo]);
+    trackRecentProduct({
+      id: product.id,
+      slug: product.slug,
+      nome: product.nome,
+      categoria: product.categoria,
+      imagem_url: product.imagem_url,
+      preco_novo: product.preco_novo,
+      preco_antigo: product.preco_antigo,
+    });
+  }, [
+    product.id,
+    product.slug,
+    product.nome,
+    product.categoria,
+    product.imagem_url,
+    product.preco_novo,
+    product.preco_antigo,
+    trackRecentProduct,
+  ]);
 
   const isOutOfStock = product.status_estoque === "esgotado";
   const isVerifiedInStock = product.status_estoque === "disponivel";
@@ -357,10 +382,10 @@ export function ProductDetailView({
   };
 
   return (
-    <div className="mobi-product-page mx-auto w-full min-w-0 max-w-[1280px] px-4 pb-10 pt-4 sm:px-6 lg:px-8 lg:pb-12 lg:pt-6">
+    <div className="mobi-product-page mx-auto w-full min-w-0 max-w-[1280px] px-4 pb-10 pt-3 sm:px-6 lg:px-8 lg:pb-12 lg:pt-3">
       <nav
         aria-label="Caminho da página"
-        className="mb-4 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-text-light"
+        className="mb-2 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-text-light"
       >
         <Link
           to="/"
@@ -563,22 +588,63 @@ export function ProductDetailView({
         </section>
 
         <section className="mobi-product-buy-column min-w-0" aria-label="Informações e compra">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-price-green">{product.categoria}</span>
+            <button
+              type="button"
+              onClick={() =>
+                toggleFavorite({
+                  id: product.id,
+                  slug: product.slug,
+                  nome: product.nome,
+                  categoria: product.categoria,
+                  imagem_url: product.imagem_url,
+                  preco_novo: currentPrice,
+                  preco_antigo: displayOldPrice,
+                })
+              }
+              aria-pressed={saved}
+              className={`mobi-product-save-btn${saved ? " is-saved" : ""}`}
+            >
+              <Heart
+                size={16}
+                strokeWidth={1.9}
+                fill={saved ? "currentColor" : "none"}
+                aria-hidden="true"
+              />
+              <span>{saved ? "Salvo" : "Favoritar"}</span>
+            </button>
           </div>
           <h1 className="mobi-product-title text-2xl font-semibold leading-tight text-deep-green sm:text-3xl">
             {product.nome}
           </h1>
           {reference ? <p className="mobi-product-reference">Referência: {reference}</p> : null}
 
-          <div className="mobi-product-operation-note mt-3 flex items-center gap-2 rounded-lg border border-price-green/20 bg-price-green/5 px-3 py-2 text-sm text-deep-green">
-            <MessageCircle size={17} className="shrink-0 text-price-green" aria-hidden="true" />
-            <span>Compra online com atendimento da Mobi</span>
+          <div className="mobi-product-operation-note mt-2 flex items-center gap-2 rounded-lg border border-price-green/20 bg-price-green/5 px-3 py-1.5 text-sm text-deep-green">
+            {resolvedCep?.status === "eligible" ? (
+              <>
+                <CheckCircle2 size={17} className="shrink-0 text-price-green" aria-hidden="true" />
+                <span>
+                  Frete grátis confirmado para{" "}
+                  <strong>
+                    {resolvedCep.address?.bairro ||
+                      resolvedCep.address?.localidade ||
+                      resolvedCep.cep}
+                  </strong>{" "}
+                  · Pague só na entrega
+                </span>
+              </>
+            ) : (
+              <>
+                <ShieldCheck size={17} className="shrink-0 text-price-green" aria-hidden="true" />
+                <span>Pague somente na entrega · Frete grátis na região</span>
+              </>
+            )}
           </div>
 
           {pricedOptions.length > 0 && (
-            <fieldset className="mt-4 border-0 p-0">
-              <legend className="mb-2 text-sm font-semibold text-cacau">Opção do produto</legend>
+            <fieldset className="mt-3 border-0 p-0">
+              <legend className="mb-1.5 text-sm font-semibold text-cacau">Opção do produto</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {pricedOptions.map((option) => {
                   const selected = selectedOption?.sku === option.sku;
@@ -600,7 +666,7 @@ export function ProductDetailView({
                   );
                 })}
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-text-light">
+              <p className="mt-1.5 text-xs leading-relaxed text-text-light">
                 Confirme a opção e a disponibilidade com a Mobi antes de concluir o pedido.
               </p>
             </fieldset>
@@ -636,7 +702,7 @@ export function ProductDetailView({
             </fieldset>
           )}
 
-          <div className="mobi-product-price-panel mt-4 rounded-xl border border-cacau/10 border-l-4 border-l-gold bg-white p-4 sm:p-5">
+          <div className="mobi-product-price-panel mt-2.5 rounded-xl border border-cacau/10 border-l-4 border-l-gold bg-white p-3.5 sm:p-4">
             <ProductPriceDisplay
               oldPrice={displayOldPrice}
               price={currentPrice}
@@ -645,7 +711,7 @@ export function ProductDetailView({
             <button
               type="button"
               onClick={() => setPaymentOpen(true)}
-              className="mobi-product-payment-link mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-price-green underline decoration-price-green/40 underline-offset-4 hover:decoration-price-green"
+              className="mobi-product-payment-link mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-price-green underline decoration-price-green/40 underline-offset-4 hover:decoration-price-green"
             >
               <CreditCard size={17} aria-hidden="true" /> Ver condições de pagamento
             </button>
@@ -654,24 +720,24 @@ export function ProductDetailView({
               bandeiras ou condições de cartão.
             </p>
             {isVerifiedInStock && (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#edf4e9] px-3 py-1 text-xs font-semibold text-deep-green">
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#edf4e9] px-3 py-1 text-xs font-semibold text-deep-green">
                 Disponível para pedido · frete grátis na região atendida
               </p>
             )}
             {isOutOfStock && (
               <p
                 role="status"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#f7ece8] px-3 py-1 text-xs font-semibold text-[#7a2e1d]"
+                className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#f7ece8] px-3 py-1 text-xs font-semibold text-[#7a2e1d]"
               >
                 Indisponível no momento
               </p>
             )}
           </div>
 
-          <div className="mobi-product-actions mt-4 grid gap-2">
+          <div className="mobi-product-actions mt-2.5 grid gap-2">
             <div className="mobi-product-quantity-row flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="shrink-0">
-                <span className="mb-1.5 block text-sm font-semibold text-cacau">Quantidade</span>
+                <span className="mb-1 block text-sm font-semibold text-cacau">Quantidade</span>
                 <div className="mobi-product-quantity-control" aria-label="Quantidade">
                   <button
                     type="button"
@@ -702,11 +768,11 @@ export function ProductDetailView({
                 </button>
               ) : (
                 <button type="button" onClick={addToCart} className="mobi-product-buy-now flex-1">
-                  Comprar agora
+                  Pedir para pagar na entrega
                 </button>
               )}
             </div>
-            {isOutOfStock && (
+            {isOutOfStock ? (
               <a
                 href={whatsappHref}
                 target="_blank"
@@ -718,8 +784,21 @@ export function ProductDetailView({
               >
                 Consultar opções similares pelo WhatsApp
               </a>
+            ) : (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() =>
+                  trackWhatsAppClick({ source: "pdp_cta_whatsapp", productName: product.nome })
+                }
+                className="mobi-product-whatsapp-secondary"
+              >
+                <WhatsAppIcon className="h-4 w-4 shrink-0" />
+                <span>Tirar dúvida no WhatsApp</span>
+              </a>
             )}
-            <p>Revise no carrinho e combine o pedido com a Mobi. Pagamento somente na entrega.</p>
+            <p>R$ 0 agora — você só paga quando receber (Pix, dinheiro ou cartão).</p>
           </div>
 
           <aside className="mobi-product-assembly" aria-label="Atenção à montagem">
@@ -770,27 +849,33 @@ export function ProductDetailView({
             >
               <h2 id="mobi-product-facts-title">O que saber sobre este produto</h2>
               {keyFacts.length > 0 ? (
-                <div className="mobi-product-key-facts-grid">
-                  {keyFacts.map((measure) => {
-                    const Icon =
-                      measure.icon === "horizontal"
-                        ? MoveHorizontal
-                        : measure.icon === "vertical"
-                          ? MoveDown
-                          : Ruler;
-                    return (
-                      <div className="mobi-product-key-fact" key={measure.label}>
-                        <span className="mobi-product-key-fact-icon">
-                          <Icon size={17} aria-hidden="true" />
-                        </span>
-                        <span>
-                          <small>{measure.label}</small>
-                          <strong>{measure.value}</strong>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <>
+                  <div className="mobi-product-key-facts-grid">
+                    {keyFacts.map((measure) => {
+                      const Icon =
+                        measure.icon === "horizontal"
+                          ? MoveHorizontal
+                          : measure.icon === "vertical"
+                            ? MoveDown
+                            : Ruler;
+                      return (
+                        <div className="mobi-product-key-fact" key={measure.label}>
+                          <span className="mobi-product-key-fact-icon">
+                            <Icon size={17} aria-hidden="true" />
+                          </span>
+                          <span>
+                            <small>{measure.label}</small>
+                            <strong>{measure.value}</strong>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mobi-product-facts-tip">
+                    Dica: confira se as medidas passam pela porta, corredor ou elevador antes de
+                    pedir.
+                  </p>
+                </>
               ) : (
                 <p className="mobi-product-facts-missing">
                   {parsedCopy.blocks.length > 0
@@ -1099,16 +1184,47 @@ export function ProductDetailView({
         </section>
       )}
 
-      <div className="mobi-product-legal mt-3">
-        <details>
-          <summary>Garantia e assistência</summary>
-          <p>
-            Todos os produtos da Mobi possuem garantia legal de 90 dias para defeitos de fabricação,
-            conforme o Código de Defesa do Consumidor. Em caso de necessidade, a Mobi orienta a
-            solução pelo atendimento.
-          </p>
-        </details>
-      </div>
+      <RecentlyViewedSection excludeId={product.id} />
+
+      <section className="mobi-product-faq mt-6" aria-labelledby="mobi-product-faq-title">
+        <h2 id="mobi-product-faq-title" className="mobi-product-faq-title">
+          Dúvidas frequentes antes de pedir
+        </h2>
+        <div className="mobi-product-legal">
+          <details>
+            <summary>Preciso pagar alguma coisa antes?</summary>
+            <p>
+              Não. O pedido no site gera apenas o protocolo para nossa equipe confirmar tudo pelo
+              WhatsApp. O pagamento acontece somente na entrega (Pix com desconto, dinheiro ou
+              cartão em até {MAX_INSTALLMENTS}x).
+            </p>
+          </details>
+          <details>
+            <summary>Qual o prazo e como agendamos a entrega?</summary>
+            <p>
+              O frete é grátis na área atendida (raio de até 30 km de Botafogo, Nova Iguaçu, exceto
+              Belford Roxo e áreas com restrição de acesso), com prazo estimado de até 7 dias úteis.
+              Confirmamos a janela de entrega pelo WhatsApp após o pedido.
+            </p>
+          </details>
+          <details>
+            <summary>Como funciona a montagem?</summary>
+            <p>
+              Os móveis seguem embalados de fábrica para montagem conforme o manual por profissional
+              qualificado. Se precisar, podemos indicar um montador na região sob consulta de
+              disponibilidade e valores.
+            </p>
+          </details>
+          <details>
+            <summary>E se eu precisar trocar ou acionar garantia?</summary>
+            <p>
+              Compras online têm 7 dias corridos após o recebimento para devolução ou troca (CDC,
+              art. 49) e garantia legal de 90 dias para defeitos de fabricação (CDC, art. 26). É só
+              chamar no WhatsApp com o código do pedido.
+            </p>
+          </details>
+        </div>
+      </section>
 
       <div className="mobi-product-sticky" aria-label="Compra rápida">
         <div className="min-w-0">
@@ -1125,7 +1241,7 @@ export function ProductDetailView({
           onClick={addToCart}
           className={`mobi-product-sticky-button${isOutOfStock ? " cursor-not-allowed opacity-60" : ""}`}
         >
-          {isOutOfStock ? "Indisponível" : "Comprar agora"}
+          {isOutOfStock ? "Indisponível" : "Pedir na entrega"}
         </button>
       </div>
 

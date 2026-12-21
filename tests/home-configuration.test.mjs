@@ -169,3 +169,54 @@ test("stale state or stale publication base rejects the entire operation", () =>
     /conflito/i,
   );
 });
+
+test("publishedHomeProductSelections excludes weekly picks from automatic room shelf even if vitrine_sala is incluir", () => {
+  const mk = (id, categoria, extra = {}) => ({
+    id,
+    nome: id,
+    slug: id,
+    preco_novo: 1000,
+    preco_antigo: 0,
+    imagem_url: `https://example.com/${id}.jpg`,
+    imagens: [`https://example.com/${id}.jpg`],
+    categoria,
+    descricao: "",
+    created_at: "2026-11-01T00:00:00Z",
+    vitrine_semana_ordem: null,
+    vitrine_novidade: "automatico",
+    vitrine_sala: "automatico",
+    vitrine_descoberta: true,
+    variacoes_preco: [],
+    ...extra,
+  });
+  const catalog = [
+    mk("w1", "Sofás", { vitrine_sala: "incluir" }),
+    mk("r1", "Sofás"),
+    mk("r2", "Poltronas"),
+    mk("r3", "Homes"),
+    mk("r4", "Aparadores"),
+  ];
+  const selections = home.publishedHomeProductSelections(
+    catalog,
+    {
+      version: 1,
+      revisionId: 1,
+      publishedAt: "2026-12-01T00:00:00Z",
+      sections: [],
+      shelves: {
+        weekly: { mode: "manual", productIds: ["w1"] },
+        new: { mode: "automatico", productIds: [] },
+        room: { mode: "automatico", productIds: [] },
+      },
+    },
+    new Date("2026-12-01T12:00:00Z"),
+  );
+  assert.deepEqual(
+    selections.weekly.map((p) => p.id),
+    ["w1"],
+  );
+  assert.deepEqual(
+    selections.room.map((p) => p.id),
+    ["r1", "r2", "r3", "r4"],
+  );
+});

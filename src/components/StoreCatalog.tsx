@@ -35,6 +35,11 @@ import {
   serializeCatalogUrlState,
   type CatalogFilterState,
 } from "@/lib/catalog-url-state";
+import {
+  guidedShortcutsForCategory,
+  isCatalogShortcutActive,
+  toggleCatalogShortcutPatch,
+} from "@/lib/catalog-shortcuts";
 import type { Produto } from "@/lib/products.functions";
 import { hasRealReferencePrice } from "@/lib/price-reference";
 import { useHomeConfiguration } from "./HomeConfigurationContext";
@@ -126,20 +131,31 @@ export function StoreCatalog({
   const maxPriceCents = priceToCents(filterState.maxPrice);
   const validPriceRange =
     minPriceCents === undefined || maxPriceCents === undefined || minPriceCents <= maxPriceCents;
+  const categoryScopedProducts = useMemo(
+    () =>
+      products.filter(
+        (product) =>
+          (category === "all" || categoryMatches(product.categoria, category)) &&
+          matchesCatalogSearch(product, query) &&
+          (!offers || hasRealReferencePrice(product.preco_antigo, productDisplayPrice(product))),
+      ),
+    [products, category, query, offers],
+  );
+  const guidedShortcuts = useMemo(
+    () => guidedShortcutsForCategory(category, categoryScopedProducts),
+    [category, categoryScopedProducts],
+  );
   const baseFiltered = useMemo(() => {
-    const result = products.filter(
+    const result = categoryScopedProducts.filter(
       (product) =>
-        (category === "all" || categoryMatches(product.categoria, category)) &&
-        matchesCatalogSearch(product, query) &&
-        (!offers || hasRealReferencePrice(product.preco_antigo, productDisplayPrice(product))) &&
-        (!validPriceRange ||
-          ((minPriceCents === undefined ||
-            Math.round(productDisplayPrice(product) * 100) >= minPriceCents) &&
-            (maxPriceCents === undefined ||
-              Math.round(productDisplayPrice(product) * 100) <= maxPriceCents))),
+        !validPriceRange ||
+        ((minPriceCents === undefined ||
+          Math.round(productDisplayPrice(product) * 100) >= minPriceCents) &&
+          (maxPriceCents === undefined ||
+            Math.round(productDisplayPrice(product) * 100) <= maxPriceCents)),
     );
     return result;
-  }, [products, category, minPriceCents, maxPriceCents, validPriceRange, query, offers]);
+  }, [categoryScopedProducts, minPriceCents, maxPriceCents, validPriceRange]);
   const relatedTypes = useMemo(() => {
     if (getSubcategories(category).length) return getSubcategories(category);
     if (category !== "all") return getSubcategories(room?.slug ?? "");
@@ -621,6 +637,24 @@ export function StoreCatalog({
             </Link>
           ))}
         </nav>
+      )}
+      {guidedShortcuts.length > 0 && (
+        <div className="mobi-guided-shortcuts" role="group" aria-label="Atalhos rápidos de escolha">
+          {guidedShortcuts.map((shortcut) => {
+            const active = isCatalogShortcutActive(shortcut, filterState);
+            return (
+              <button
+                key={shortcut.id}
+                type="button"
+                aria-pressed={active}
+                className={active ? "is-active" : ""}
+                onClick={() => updateFilters(toggleCatalogShortcutPatch(shortcut, filterState))}
+              >
+                {shortcut.label}
+              </button>
+            );
+          })}
+        </div>
       )}
       <div className="mobi-catalog-layout">
         <aside

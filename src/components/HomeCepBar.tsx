@@ -1,0 +1,162 @@
+import { useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, MapPin, XCircle } from "lucide-react";
+import { WHATSAPP_URL } from "@/lib/constants";
+import { trackCheckCep, trackWhatsAppClick } from "@/lib/analytics";
+import {
+  formatCep,
+  lookupCepWithCoverage,
+  normalizeCepDigits,
+  readSavedCep,
+  saveLastCep,
+  type CepCoverageResult,
+} from "@/lib/delivery-coverage";
+
+function formatShortLocation(result: CepCoverageResult): string {
+  const parts = [
+    result.address?.bairro,
+    [result.address?.localidade, result.address?.uf].filter(Boolean).join(" - "),
+  ].filter(Boolean);
+  return parts.join(", ") || result.regionLabel || result.cep;
+}
+
+export function HomeCepBar() {
+  const [cepInput, setCepInput] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<CepCoverageResult | null>(null);
+
+  useEffect(() => {
+    const saved = readSavedCep();
+    if (!saved) return;
+    setCepInput(formatCep(saved));
+    const digits = normalizeCepDigits(saved);
+    if (digits.length !== 8) return;
+    let active = true;
+    setLoading(true);
+    void lookupCepWithCoverage(digits)
+      .then((resolved) => {
+        if (!active) return;
+        setResult(resolved);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const runLookup = async (raw: string) => {
+    const digits = normalizeCepDigits(raw);
+    setLoading(true);
+    try {
+      const next = await lookupCepWithCoverage(raw);
+      setResult(next);
+      if (digits.length === 8 && next.status !== "invalid" && next.status !== "not_found") {
+        saveLastCep(digits);
+        setEditing(false);
+      }
+      trackCheckCep({
+        status: next.status,
+        cep: next.cep,
+        city: next.address?.localidade,
+        uf: next.address?.uf,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const showResultBar =
+    result && !editing && result.status !== "invalid" && result.status !== "not_found";
+
+  return (
+    <section className="mobi-home-cep-wrap mobi-wrap" aria-label="Verificar frete grátis pelo CEP">
+      {showResultBar ? (
+        <div
+          role="status"
+          className={`mobi-home-cep-status ${
+            result.status === "eligible"
+              ? "is-eligible"
+              : result.status === "excluded_belford_roxo"
+                ? "is-excluded"
+                : "is-out"
+          }`}
+        >
+          <div className="mobi-home-cep-status-main">
+            {result.status === "eligible" ? (
+              <CheckCircle2 size={18} aria-hidden="true" />
+            ) : result.status === "excluded_belford_roxo" ? (
+              <XCircle size={18} aria-hidden="true" />
+            ) : (
+              <AlertTriangle size={18} aria-hidden="true" />
+            )}
+            <span>
+              {result.status === "eligible" ? (
+                <>
+                  <strong>Frete grátis confirmado para {formatShortLocation(result)}</strong> ·{" "}
+                  {result.deadlineLabel ?? "até 7 dias úteis"}
+                </>
+              ) : result.status === "excluded_belford_roxo" ? (
+                <>
+                  <strong>Não atendemos Belford Roxo ({result.cep}).</strong> Consulte outro
+                  endereço no WhatsApp.
+                </>
+              ) : (
+                <>
+                  <strong>CEP {result.cep} fora do raio padrão de 30 km.</strong>{" "}
+                  <a
+                    href={`${WHATSAPP_URL}?text=${encodeURIComponent(`Olá, Mobi! Consultei meu CEP ${result.cep} e gostaria de confirmar se há atendimento.`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => trackWhatsAppClick({ source: "home_cep_bar" })}
+                  >
+                    Confirmar no WhatsApp
+                  </a>
+                </>
+              )}
+            </span>
+          </div>
+          <button type="button" className="mobi-home-cep-change" onClick={() => setEditing(true)}>
+            Trocar CEP
+          </button>
+        </div>
+      ) : (
+        <form
+          className="mobi-home-cep-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void runLookup(cepInput);
+          }}
+        >
+          <label htmlFor="mobi-home-cep-input" className="mobi-home-cep-label">
+            <MapPin size={16} aria-hidden="true" />
+            <span>Veja se tem frete grátis no seu bairro</span>
+          </label>
+          <div className="mobi-home-cep-controls">
+            <input
+              id="mobi-home-cep-input"
+              type="text"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              placeholder="00000-000"
+              maxLength={9}
+              value={cepInput}
+              onChange={(event) => {
+                setCepInput(formatCep(event.target.value));
+              }}
+            />
+            <button type="submit" disabled={loading}>
+              {loading ? "Verificando..." : "Verificar"}
+            </button>
+          </div>
+          {result && (result.status === "invalid" || result.status === "not_found") && (
+            <p className="mobi-home-cep-error" role="alert">
+              {result.message}
+            </p>
+          )}
+        </form>
+      )}
+    </section>
+  );
+}

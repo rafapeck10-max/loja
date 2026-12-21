@@ -1,6 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { HeroCarouselView } from "./HeroCarouselView";
 import { HomepageCategories } from "./HomepageCategories";
+import { HomeCepBar } from "./HomeCepBar";
+import { HomeBudgetStrip } from "./HomeBudgetStrip";
+import { HomeHowItWorks } from "./HomeHowItWorks";
+import { RecentlyViewedSection } from "./RecentlyViewedSection";
 import { CreditCard, Truck, MessageCircle, ShieldCheck } from "lucide-react";
 import { ImageWithFallback } from "./ImageWithFallback";
 import { HomepageSectionOrder } from "./HomepageSectionOrder";
@@ -69,11 +73,13 @@ export function HomepageContent({
                   Ajuda pelo WhatsApp
                 </a>
               </div>
+              <HomeCepBar />
               <HomepageCategories
                 products={products}
                 roomImages={roomImages}
                 destinations={config?.navigation}
               />
+              <HomeBudgetStrip />
               {children}
             </>
           );
@@ -131,33 +137,42 @@ export function HomepageContent({
         }
         if (section.id === "catalog")
           return (
-            <section className="mobi-catalog-invite mobi-wrap">
-              <div>
-                <h2>Móveis em Nova Iguaçu com pagamento na entrega e frete grátis.</h2>
-                <p>
-                  Compare modelos, medidas e cores.{" "}
-                  {config?.service.deliveryMessage ??
-                    "Compre online sem pagar adiantado: frete grátis em até 7 dias úteis na região atendida (exceto Belford Roxo e áreas com restrição de acesso) e pagamento somente na entrega."}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-deep-green">
-                  <Link
-                    to="/moveis-nova-iguacu"
-                    className="inline-flex min-h-11 items-center underline underline-offset-4"
-                  >
-                    Móveis em Nova Iguaçu
-                  </Link>
-                  <Link
-                    to="/moveis-pagamento-na-entrega"
-                    className="inline-flex min-h-11 items-center underline underline-offset-4"
-                  >
-                    Como funciona o pagamento na entrega
-                  </Link>
+            <>
+              <RecentlyViewedSection />
+              <HomeHowItWorks />
+              <section className="mobi-catalog-invite mobi-wrap">
+                <div>
+                  <h2>Móveis em Nova Iguaçu com pagamento na entrega e frete grátis.</h2>
+                  <p>
+                    Compare modelos, medidas e cores.{" "}
+                    {config?.service.deliveryMessage ??
+                      "Compre online sem pagar adiantado: frete grátis em até 7 dias úteis na região atendida (exceto Belford Roxo e áreas com restrição de acesso) e pagamento somente na entrega."}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold text-deep-green">
+                    <Link
+                      to="/moveis-nova-iguacu"
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      Móveis em Nova Iguaçu
+                    </Link>
+                    <Link
+                      to="/moveis-pagamento-na-entrega"
+                      className="inline-flex min-h-11 items-center underline underline-offset-4"
+                    >
+                      Como funciona o pagamento na entrega
+                    </Link>
+                  </div>
                 </div>
-              </div>
-              <Link to="/" search={{ all: true, page: 1 }} hash="catalogo" className="mobi-primary">
-                Explorar todo o catálogo
-              </Link>
-            </section>
+                <Link
+                  to="/"
+                  search={{ all: true, page: 1 }}
+                  hash="catalogo"
+                  className="mobi-primary"
+                >
+                  Explorar todo o catálogo
+                </Link>
+              </section>
+            </>
           );
         return null;
       }}

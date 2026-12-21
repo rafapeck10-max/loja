@@ -2977,3 +2977,133 @@ html {
     padding: 0 12px;
   }
 }
+
+/* Guided-selling quick-intent shortcuts in StoreCatalog */
+.mobi-guided-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px 0 4px;
+}
+.mobi-guided-shortcuts button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #d5cebe;
+  border-radius: 999px;
+  background: #fbfaf6;
+  color: #2e3f32;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.mobi-guided-shortcuts button:hover:not(.is-active) {
+  border-color: #c5a059;
+  background: #f5f0e5;
+}
+.mobi-guided-shortcuts button.is-active {
+  border-color: #2e3f32;
+  background: #2e3f32;
+  color: #fff;
+}
+.mobi-guided-shortcuts button:focus-visible {
+  outline: 2px solid #c5a059;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .mobi-guided-shortcuts {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mobi-guided-shortcuts button {
+    flex-shrink: 0;
+  }
+}
+
+/* PDP favorite, secondary WhatsApp CTA, measurement tip, and FAQ */
+.mobi-product-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(73 51 39 / 18%);
+  border-radius: 999px;
+  background: #fff;
+  color: #4b5548;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.mobi-product-save-btn:hover {
+  border-color: #c5a059;
+  color: #2e3f32;
+}
+.mobi-product-save-btn.is-saved {
+  border-color: #a93b3b;
+  background: #fdf2f2;
+  color: #a93b3b;
+}
+.mobi-product-whatsapp-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #1e8e4e;
+  border-radius: 6px;
+  background: #fff;
+  color: #166e3c;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.mobi-product-whatsapp-secondary:hover {
+  background: #f0f9f3;
+}
+.mobi-product-facts-tip {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #5a6357;
+}
+.mobi-product-faq-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--deep-green);
+}
+.mobi-product-legal {
+  display: grid;
+  gap: 8px;
+}
+.mobi-product-legal details {
+  border: 1px solid #e5e8df;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 14px;
+}
+.mobi-product-legal summary {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--deep-green);
+  cursor: pointer;
+}
+.mobi-product-legal details p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #4f584d;
+}
+

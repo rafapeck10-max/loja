@@ -456,10 +456,11 @@ export function sectionProducts(
   products: Produto[],
   date: Date,
   selection?: ProductShelfSelection,
+  excludedIds?: ReadonlySet<string>,
 ): Produto[] {
   const weekly = weeklyHomepageProducts(products),
     fresh = newHomepageProducts(products, date),
-    room = roomHomepageProducts(products, new Set(weekly.map((p) => p.id)));
+    room = roomHomepageProducts(products, excludedIds ?? new Set(weekly.map((p) => p.id)));
   if (id === "weekly") return weekly;
   if (id === "new") return selectedShelfProducts(fresh, products, selection);
   if (id === "room") return selectedShelfProducts(room, products, selection);

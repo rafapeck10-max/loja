@@ -14,11 +14,13 @@ import { Toaster } from "sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { CartProvider } from "@/lib/cart-context";
+import { FavoritesProvider } from "@/lib/favorites-context";
 import { UIProvider } from "@/lib/ui-context";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { WhatsAppFloat } from "@/components/WhatsAppFloat";
 import { CartDrawer } from "@/components/CartDrawer";
+import { FavoritesDrawer } from "@/components/FavoritesDrawer";
 import { MenuDrawer } from "@/components/MenuDrawer";
 import { MobileBottomBar } from "@/components/MobileBottomBar";
 import { SITE_TITLE, SITE_DESCRIPTION, SITE_URL } from "@/lib/site-metadata";
@@ -222,41 +224,44 @@ function RootComponent() {
       <LocalHomeConfigurationProvider>
         <UIProvider>
           <CartProvider>
-            <div
-              className={
-                isLinksRoute
-                  ? "flex min-h-screen flex-col bg-[#252F27]"
-                  : isAdminRoute
-                    ? "admin-shell flex min-h-screen flex-col"
-                    : "store-shell flex min-h-screen flex-col"
-              }
-            >
-              {!isLinksRoute && !isAdminRoute && !isHelpRoute && <Header />}
-              <main
-                id="conteudo"
-                className={isAdminRoute || isLinksRoute ? "flex-1" : "flex-1 pb-20 md:pb-0"}
+            <FavoritesProvider>
+              <div
+                className={
+                  isLinksRoute
+                    ? "flex min-h-screen flex-col bg-[#252F27]"
+                    : isAdminRoute
+                      ? "admin-shell flex min-h-screen flex-col"
+                      : "store-shell flex min-h-screen flex-col"
+                }
               >
-                {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-                <Outlet />
-              </main>
-              {!isLinksRoute && !isAdminRoute && <Footer />}
-            </div>
-            {!isAdminRoute && !isLinksRoute && <WhatsAppFloat />}
-            <CartDrawer />
-            <MenuDrawer />
-            {!isAdminRoute && !isLinksRoute && <MobileBottomBar />}
-            <Toaster
-              position="bottom-left"
-              toastOptions={{
-                style: {
-                  background: "#2E3F32",
-                  color: "#F4EFE6",
-                  border: "1px solid rgba(197, 160, 89, 0.4)",
-                  fontFamily: "Manrope, sans-serif",
-                  fontSize: "13px",
-                },
-              }}
-            />
+                {!isLinksRoute && !isAdminRoute && !isHelpRoute && <Header />}
+                <main
+                  id="conteudo"
+                  className={isAdminRoute || isLinksRoute ? "flex-1" : "flex-1 pb-20 md:pb-0"}
+                >
+                  {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                  <Outlet />
+                </main>
+                {!isLinksRoute && !isAdminRoute && <Footer />}
+              </div>
+              {!isAdminRoute && !isLinksRoute && <WhatsAppFloat />}
+              <CartDrawer />
+              <FavoritesDrawer />
+              <MenuDrawer />
+              {!isAdminRoute && !isLinksRoute && <MobileBottomBar />}
+              <Toaster
+                position="bottom-left"
+                toastOptions={{
+                  style: {
+                    background: "#2E3F32",
+                    color: "#F4EFE6",
+                    border: "1px solid rgba(197, 160, 89, 0.4)",
+                    fontFamily: "Manrope, sans-serif",
+                    fontSize: "13px",
+                  },
+                }}
+              />
+            </FavoritesProvider>
           </CartProvider>
         </UIProvider>
       </LocalHomeConfigurationProvider>

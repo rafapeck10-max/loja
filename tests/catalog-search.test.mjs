@@ -221,7 +221,7 @@ test("matched color facets stay consistent with matchesCatalogColors and reject 
     getCatalogColors({
       nome: "Sofá Modular",
       categoria: "Sofás",
-      cores: ["Corino Durango", "Veludo Bombom", "Veludo Azul"],
+      cores: ["Corino Durango", "Veludo Bombom", "Camurça", "Veludo Azul"],
     }),
     ["Azul"],
   );
