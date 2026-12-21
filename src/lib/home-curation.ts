@@ -52,12 +52,8 @@ export function roomHomepageProducts(
       (product.vitrine_sala === "incluir" || categoryMatches(product.categoria, "sala-de-estar")),
   );
   if (!excludedIds?.size) return candidates.slice(0, SHELF_SIZE);
-  const prioritized = candidates.filter(
-    (product) => product.vitrine_sala === "incluir" || !excludedIds.has(product.id),
-  );
-  const fallback = candidates.filter(
-    (product) => product.vitrine_sala !== "incluir" && excludedIds.has(product.id),
-  );
+  const prioritized = candidates.filter((product) => !excludedIds.has(product.id));
+  const fallback = candidates.filter((product) => excludedIds.has(product.id));
   return [...prioritized, ...fallback].slice(0, SHELF_SIZE);
 }
 

@@ -429,6 +429,7 @@ const nonColorMaterialWords = new Set([
   "espuma",
   "molas",
   "chenille",
+  "camurca",
   "jacquard",
   "boucle",
   "animale",

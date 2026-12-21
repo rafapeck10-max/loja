@@ -448,11 +448,13 @@ export function publishedHomeProductSelections(
       return [product];
     });
   };
+  const weekly = orderedIds(published.shelves.weekly.productIds);
+  const weeklyIds = new Set(weekly.map((product) => product.id));
   return {
-    weekly: orderedIds(published.shelves.weekly.productIds),
+    weekly,
     discovery: [],
     new: sectionProducts("new", eligible, date, published.shelves.new),
-    room: sectionProducts("room", eligible, date, published.shelves.room),
+    room: sectionProducts("room", eligible, date, published.shelves.room, weeklyIds),
   };
 }
 /** Exact comparison stored privately, never included in the public DTO. */

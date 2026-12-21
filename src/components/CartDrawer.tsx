@@ -1,7 +1,18 @@
 import * as Dialog from "@radix-ui/react-dialog";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState, useRef } from "react";
-import { CheckCircle2, Minus, Plus, Trash2, X, Truck, Sofa, ArrowLeft } from "lucide-react";
+import { useMemo, useState, useRef } from "react";
+import {
+  CheckCircle2,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  X,
+  Truck,
+  Sofa,
+  ArrowLeft,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useCart, cartItemKey } from "@/lib/cart-context";
 import { formatBRL, WHATSAPP_NUMBER } from "@/lib/constants";
@@ -9,6 +20,9 @@ import { MAX_INSTALLMENTS } from "@/lib/constants";
 import { ImageWithFallback } from "@/components/ImageWithFallback";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { cartPaymentLine, orderPaymentSummary, orderWhatsAppMessage } from "@/lib/cart-payment";
+import { cardQuote } from "@/lib/payment";
+import { pickCartComplements } from "@/lib/cart-cross-sell";
+import { homepageProductsQueryOptions } from "@/lib/products.functions";
 import { trackBeginCheckout, trackOrderSubmitted, trackWhatsAppClick } from "@/lib/analytics";
 import {
   formatCep,
@@ -44,8 +58,17 @@ function formatStreetWithNumber(rua: string, numero: string) {
 
 export function CartDrawer() {
   const opener = useRef<HTMLElement | null>(null);
-  const { items, total, isOpen, closeCart, updateQuantity, removeItem, clearCart } = useCart();
+  const { items, total, isOpen, closeCart, addItem, updateQuantity, removeItem, clearCart } =
+    useCart();
   const [step, setStep] = useState<Step>("cart");
+  const { data: homepageData } = useQuery({
+    ...homepageProductsQueryOptions(),
+    enabled: isOpen && step === "cart" && items.length > 0,
+  });
+  const complements = useMemo(
+    () => pickCartComplements(items, homepageData?.products ?? [], 2),
+    [items, homepageData?.products],
+  );
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<{
     codigo: string;
@@ -278,6 +301,40 @@ export function CartDrawer() {
             </button>
           </div>
 
+          {(items.length > 0 || step === "confirmed") && (
+            <ol
+              aria-label="Etapas do pedido"
+              className="grid grid-cols-3 border-b border-cacau/10 bg-white px-4 py-2 text-center text-[11px] font-semibold"
+            >
+              {(
+                [
+                  { id: "cart", label: "1. Carrinho" },
+                  { id: "checkout", label: "2. Entrega" },
+                  { id: "confirmed", label: "3. Protocolo" },
+                ] as const
+              ).map((entry, idx) => {
+                const currentIdx = step === "cart" ? 0 : step === "checkout" ? 1 : 2;
+                const active = idx === currentIdx;
+                const completed = idx < currentIdx;
+                return (
+                  <li
+                    key={entry.id}
+                    aria-current={active ? "step" : undefined}
+                    className={
+                      active
+                        ? "text-deep-green underline decoration-gold decoration-2 underline-offset-4"
+                        : completed
+                          ? "text-price-green"
+                          : "text-text-light/70"
+                    }
+                  >
+                    {entry.label}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
           {step === "cart" ? (
             <>
               {/* Items */}
@@ -297,74 +354,134 @@ export function CartDrawer() {
                     </Link>
                   </div>
                 ) : (
-                  items.map((item) => {
-                    const key = cartItemKey(item);
-                    const payment = cartPaymentLine(item);
-                    return (
-                      <div key={key} className="flex gap-4 border-b border-cacau/10 py-4">
-                        <ImageWithFallback
-                          src={item.img}
-                          alt={item.name}
-                          className="h-20 w-20 shrink-0 bg-white object-contain"
-                        />
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <h3 className="break-words font-sans text-sm font-semibold leading-snug text-cacau">
-                            {item.name}
-                          </h3>
-                          {(item.color || item.finish || item.variant) && (
-                            <span className="text-[11px] text-text-light">
-                              {[
-                                item.color && `Cor: ${item.color}`,
-                                item.finish && `Pés: ${item.finish}`,
-                                item.variant && `Opção: ${item.variant}`,
-                              ]
-                                .filter(Boolean)
-                                .join(" | ")}
-                            </span>
-                          )}
-                          <div className="text-sm font-bold text-price-green">
-                            {formatBRL(item.price)} à vista no Pix ou dinheiro
-                          </div>
-                          <div className="text-[11px] text-text-light">
-                            Cartão: até {payment.installments}x de{" "}
-                            {formatBRL(payment.unitApproximateInstallment)} por unidade (
-                            {formatBRL(payment.unitCardTotal)})
-                            {payment.rateVerification === "inferred" && (
-                              <p>Crédito à vista: simulação provisória; confirmar taxa na conta.</p>
-                            )}
-                          </div>
-                          <div className="mt-1 flex items-center justify-between">
-                            <div className="flex items-center rounded border border-cacau/15">
-                              <button
-                                aria-label="Diminuir quantidade"
-                                onClick={() => updateQuantity(key, -1)}
-                                className="flex h-11 w-11 items-center justify-center text-cacau transition-colors hover:text-gold"
-                              >
-                                <Minus className="h-3.5 w-3.5" />
-                              </button>
-                              <span className="min-w-4 text-center font-sans text-sm font-semibold">
-                                {item.quantity}
+                  <>
+                    {items.map((item) => {
+                      const key = cartItemKey(item);
+                      const payment = cartPaymentLine(item);
+                      return (
+                        <div key={key} className="flex gap-4 border-b border-cacau/10 py-4">
+                          <ImageWithFallback
+                            src={item.img}
+                            alt={item.name}
+                            className="h-20 w-20 shrink-0 bg-white object-contain"
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col gap-1">
+                            <h3 className="break-words font-sans text-sm font-semibold leading-snug text-cacau">
+                              {item.name}
+                            </h3>
+                            {(item.color || item.finish || item.variant) && (
+                              <span className="text-[11px] text-text-light">
+                                {[
+                                  item.color && `Cor: ${item.color}`,
+                                  item.finish && `Pés: ${item.finish}`,
+                                  item.variant && `Opção: ${item.variant}`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" | ")}
                               </span>
+                            )}
+                            <div className="text-sm font-bold text-price-green">
+                              {formatBRL(item.price)} à vista no Pix ou dinheiro
+                            </div>
+                            <div className="text-[11px] text-text-light">
+                              Cartão: até {payment.installments}x de{" "}
+                              {formatBRL(payment.unitApproximateInstallment)} por unidade (
+                              {formatBRL(payment.unitCardTotal)})
+                              {payment.rateVerification === "inferred" && (
+                                <p>
+                                  Crédito à vista: simulação provisória; confirmar taxa na conta.
+                                </p>
+                              )}
+                            </div>
+                            <div className="mt-1 flex items-center justify-between">
+                              <div className="flex items-center rounded border border-cacau/15">
+                                <button
+                                  aria-label="Diminuir quantidade"
+                                  onClick={() => updateQuantity(key, -1)}
+                                  className="flex h-11 w-11 items-center justify-center text-cacau transition-colors hover:text-gold"
+                                >
+                                  <Minus className="h-3.5 w-3.5" />
+                                </button>
+                                <span className="min-w-4 text-center font-sans text-sm font-semibold">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  aria-label="Aumentar quantidade"
+                                  onClick={() => updateQuantity(key, 1)}
+                                  className="flex h-11 w-11 items-center justify-center text-cacau transition-colors hover:text-gold"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                               <button
-                                aria-label="Aumentar quantidade"
-                                onClick={() => updateQuantity(key, 1)}
-                                className="flex h-11 w-11 items-center justify-center text-cacau transition-colors hover:text-gold"
+                                aria-label="Remover item"
+                                onClick={() => removeItem(key)}
+                                className="flex h-11 w-11 shrink-0 items-center justify-center text-text-light transition-colors hover:text-destructive"
                               >
-                                <Plus className="h-3.5 w-3.5" />
+                                <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
-                            <button
-                              aria-label="Remover item"
-                              onClick={() => removeItem(key)}
-                              className="flex h-11 w-11 shrink-0 items-center justify-center text-text-light transition-colors hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })
+                      );
+                    })}
+                    {complements.length > 0 && (
+                      <section
+                        aria-label="Aproveite o mesmo frete grátis"
+                        className="mt-4 rounded-lg border border-cacau/10 bg-white p-3.5"
+                      >
+                        <p className="text-xs font-bold text-deep-green">
+                          Aproveite o mesmo frete grátis
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-text-light">
+                          Complete seu ambiente na mesma entrega.
+                        </p>
+                        <div className="mt-2.5 space-y-2.5">
+                          {complements.map((item) => (
+                            <div
+                              key={item.id}
+                              className="flex items-center gap-2.5 border-t border-cacau/10 pt-2.5 first:border-t-0 first:pt-0"
+                            >
+                              <ImageWithFallback
+                                src={item.imagem_url}
+                                alt={item.nome}
+                                className="h-12 w-12 shrink-0 rounded bg-sand/40 object-contain"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-semibold text-cacau">
+                                  {item.nome}
+                                </p>
+                                <strong className="text-xs font-bold text-price-green">
+                                  {formatBRL(item.preco_novo)} no Pix
+                                </strong>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const quote = cardQuote(item.preco_novo, MAX_INSTALLMENTS);
+                                  addItem({
+                                    id: item.id,
+                                    name: item.nome,
+                                    price: item.preco_novo,
+                                    cardPrice: quote.total,
+                                    cardRateVerification: quote.rateVerification,
+                                    paymentConfigId: quote.configId,
+                                    installmentCount: MAX_INSTALLMENTS,
+                                    img: item.imagem_url,
+                                    quantity: 1,
+                                  });
+                                }}
+                                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded border border-deep-green/30 bg-[#f4f6f1] px-2.5 text-[11px] font-bold text-deep-green hover:border-deep-green"
+                              >
+                                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                Adicionar
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -556,7 +673,7 @@ export function CartDrawer() {
                         aria-describedby={errors.numero ? "checkout-numero-error" : undefined}
                         value={form.numero}
                         onChange={(e) => setForm({ ...form, numero: e.target.value })}
-                        placeholder="Ex.: 123 ou s/n"
+                        placeholder="Nº ou s/n"
                         maxLength={20}
                         className={inputClass("numero")}
                       />
@@ -705,6 +822,10 @@ export function CartDrawer() {
                   </span>
                 </div>
                 <div className="space-y-2">
+                  <p className="flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-deep-green">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-price-green" aria-hidden="true" />
+                    Nenhuma cobrança é feita agora — pague somente na entrega.
+                  </p>
                   <button
                     type="button"
                     disabled={submitting}
