@@ -59,7 +59,7 @@ export function HomepageCategories({
                 src={room.image}
                 fallbackSrcs={room.fallbackImages}
                 alt=""
-                loading="lazy"
+                loading="eager"
               />
             </span>
             <span>{room.label}</span>

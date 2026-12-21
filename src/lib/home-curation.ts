@@ -41,15 +41,24 @@ export function newHomepageProducts(products: Produto[], today = new Date()): Pr
     .slice(0, SHELF_SIZE);
 }
 
-export function roomHomepageProducts(products: Produto[]): Produto[] {
-  return products
-    .filter(
-      (product) =>
-        isHomepageProduct(product) &&
-        product.vitrine_sala !== "ocultar" &&
-        (product.vitrine_sala === "incluir" || categoryMatches(product.categoria, "sala-de-estar")),
-    )
-    .slice(0, SHELF_SIZE);
+export function roomHomepageProducts(
+  products: Produto[],
+  excludedIds?: ReadonlySet<string>,
+): Produto[] {
+  const candidates = products.filter(
+    (product) =>
+      isHomepageProduct(product) &&
+      product.vitrine_sala !== "ocultar" &&
+      (product.vitrine_sala === "incluir" || categoryMatches(product.categoria, "sala-de-estar")),
+  );
+  if (!excludedIds?.size) return candidates.slice(0, SHELF_SIZE);
+  const prioritized = candidates.filter(
+    (product) => product.vitrine_sala === "incluir" || !excludedIds.has(product.id),
+  );
+  const fallback = candidates.filter(
+    (product) => product.vitrine_sala !== "incluir" && excludedIds.has(product.id),
+  );
+  return [...prioritized, ...fallback].slice(0, SHELF_SIZE);
 }
 
 function stableScore(seed: string, id: string): number {

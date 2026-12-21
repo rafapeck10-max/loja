@@ -70,3 +70,8 @@ test("rescues marketing copy trapped in medidas and moves disclaimers to disclai
   ]);
   assert.deepEqual(parsed.disclaimers, ["ITENS DECORATIVOS E OUTROS PRODUTOS NÃO INCLUSOS"]);
 });
+
+test("cleans broken percentage encoding artifacts without altering valid Portuguese text", () => {
+  const cleaned = publicDescription("Estrutura 100?% MDF 15mm\uFFFD e acabamento UV 100\uFFFD%.");
+  assert.equal(cleaned, "Estrutura 100% MDF 15mm e acabamento UV 100%.");
+});

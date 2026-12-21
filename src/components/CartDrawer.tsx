@@ -27,10 +27,20 @@ const PAYMENT_OPTIONS = [
   {
     value: "Cartão na entrega",
     label: "Cartão",
-    desc: `Até ${MAX_INSTALLMENTS}x `,
+    desc: `Até ${MAX_INSTALLMENTS}x`,
   },
-  { value: "Dinheiro na entrega", label: "Dinheiro", desc: "Pague ao receber e montar" },
+  { value: "Dinheiro na entrega", label: "Dinheiro", desc: "Pague ao receber" },
 ] as const;
+
+function formatStreetWithNumber(rua: string, numero: string) {
+  const street = rua.trim();
+  const number = numero.trim();
+  if (!number) return street;
+  if (!street) return number;
+  const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp(`(?:^|[,\\s-])${escaped}$`, "i").test(street)) return street;
+  return `${street}, ${number}`;
+}
 
 export function CartDrawer() {
   const opener = useRef<HTMLElement | null>(null);
@@ -48,6 +58,7 @@ export function CartDrawer() {
     nome: "",
     telefone: "",
     rua: "",
+    numero: "",
     bairro: "",
     cidade: "Nova Iguaçu - RJ",
     cep: "",
@@ -129,8 +140,10 @@ export function CartDrawer() {
     if (form.telefone.replace(/\D+/g, "").length < 10) {
       errs.telefone = "Informe seu WhatsApp ou telefone com DDD";
     }
-    if (!form.rua.trim() || form.rua.trim().length < 3) errs.rua = "Informe rua e número";
-    else if (form.rua.trim().length > 200) errs.rua = "Endereço muito longo";
+    if (!form.rua.trim() || form.rua.trim().length < 3) errs.rua = "Informe a rua";
+    else if (form.rua.trim().length > 180) errs.rua = "Endereço muito longo";
+    if (!form.numero.trim()) errs.numero = "Informe o número (ou s/n)";
+    else if (form.numero.trim().length > 20) errs.numero = "Número muito longo";
     if (!form.bairro.trim() || form.bairro.trim().length < 2) errs.bairro = "Informe o bairro";
     else if (form.bairro.trim().length > 100) errs.bairro = "Bairro muito longo";
     if (!form.cidade.trim() || form.cidade.trim().length < 2) errs.cidade = "Informe a cidade";
@@ -148,7 +161,7 @@ export function CartDrawer() {
         data: {
           nome: form.nome.trim(),
           telefone: form.telefone.trim(),
-          rua: form.rua.trim(),
+          rua: formatStreetWithNumber(form.rua, form.numero),
           bairro: form.bairro.trim(),
           cidade: form.cidade.trim(),
           cep: form.cep.trim() || undefined,
@@ -189,7 +202,10 @@ export function CartDrawer() {
   const sendToWhatsApp = () => {
     if (!validate()) return;
 
-    const baseMessage = orderWhatsAppMessage(items, form);
+    const baseMessage = orderWhatsAppMessage(items, {
+      ...form,
+      rua: formatStreetWithNumber(form.rua, form.numero),
+    });
     const extraLines = [
       form.cep.trim() ? `CEP: ${form.cep.trim()}` : "",
       form.observacoes.trim() ? `Observações de entrega: ${form.observacoes.trim()}` : "",
@@ -292,9 +308,9 @@ export function CartDrawer() {
                           className="h-20 w-20 shrink-0 bg-white object-contain"
                         />
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <h4 className="break-words font-sans text-sm font-semibold leading-snug text-cacau">
+                          <h3 className="break-words font-sans text-sm font-semibold leading-snug text-cacau">
                             {item.name}
-                          </h4>
+                          </h3>
                           {(item.color || item.finish || item.variant) && (
                             <span className="text-[11px] text-text-light">
                               {[
@@ -310,13 +326,9 @@ export function CartDrawer() {
                             {formatBRL(item.price)} à vista no Pix ou dinheiro
                           </div>
                           <div className="text-[11px] text-text-light">
-                            Cartão: até {MAX_INSTALLMENTS}x
-                            <br />
-                            {payment.installments}x de{" "}
-                            {formatBRL(payment.unitApproximateInstallment)}
-                            {" por unidade"}
-                            <br />
-                            Total no cartão por unidade: {formatBRL(payment.unitCardTotal)}
+                            Cartão: até {payment.installments}x de{" "}
+                            {formatBRL(payment.unitApproximateInstallment)} por unidade (
+                            {formatBRL(payment.unitCardTotal)})
                             {payment.rateVerification === "inferred" && (
                               <p>Crédito à vista: simulação provisória; confirmar taxa na conta.</p>
                             )}
@@ -398,7 +410,7 @@ export function CartDrawer() {
                       htmlFor="checkout-nome"
                       className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-cacau"
                     >
-                      Nome completo
+                      Nome completo *
                     </label>
                     <input
                       id="checkout-nome"
@@ -502,33 +514,62 @@ export function CartDrawer() {
                       </p>
                     )}
                   </div>
-                  <div>
-                    <label
-                      htmlFor="checkout-rua"
-                      className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-cacau"
-                    >
-                      Rua e número
-                    </label>
-                    <input
-                      id="checkout-rua"
-                      autoComplete="street-address"
-                      aria-invalid={Boolean(errors.rua)}
-                      aria-describedby={errors.rua ? "checkout-rua-error" : undefined}
-                      value={form.rua}
-                      onChange={(e) => setForm({ ...form, rua: e.target.value })}
-                      placeholder="Ex: Rua das Palmeiras, 123"
-                      maxLength={200}
-                      className={inputClass("rua")}
-                    />
-                    {errors.rua && (
-                      <p
-                        id="checkout-rua-error"
-                        role="alert"
-                        className="mt-1 text-xs text-destructive"
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
+                    <div>
+                      <label
+                        htmlFor="checkout-rua"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-cacau"
                       >
-                        {errors.rua}
-                      </p>
-                    )}
+                        Rua *
+                      </label>
+                      <input
+                        id="checkout-rua"
+                        autoComplete="address-line1"
+                        aria-invalid={Boolean(errors.rua)}
+                        aria-describedby={errors.rua ? "checkout-rua-error" : undefined}
+                        value={form.rua}
+                        onChange={(e) => setForm({ ...form, rua: e.target.value })}
+                        placeholder="Nome da rua ou avenida"
+                        maxLength={180}
+                        className={inputClass("rua")}
+                      />
+                      {errors.rua && (
+                        <p
+                          id="checkout-rua-error"
+                          role="alert"
+                          className="mt-1 text-xs text-destructive"
+                        >
+                          {errors.rua}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="checkout-numero"
+                        className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-cacau"
+                      >
+                        Número *
+                      </label>
+                      <input
+                        id="checkout-numero"
+                        aria-invalid={Boolean(errors.numero)}
+                        aria-describedby={errors.numero ? "checkout-numero-error" : undefined}
+                        value={form.numero}
+                        onChange={(e) => setForm({ ...form, numero: e.target.value })}
+                        placeholder="Ex.: 123 ou s/n"
+                        maxLength={20}
+                        className={inputClass("numero")}
+                      />
+                      {errors.numero && (
+                        <p
+                          id="checkout-numero-error"
+                          role="alert"
+                          className="mt-1 text-xs text-destructive"
+                        >
+                          {errors.numero}
+                        </p>
+                      )}
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
@@ -536,7 +577,7 @@ export function CartDrawer() {
                         htmlFor="checkout-bairro"
                         className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-cacau"
                       >
-                        Bairro
+                        Bairro *
                       </label>
                       <input
                         id="checkout-bairro"
@@ -564,7 +605,7 @@ export function CartDrawer() {
                         htmlFor="checkout-cidade"
                         className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-cacau"
                       >
-                        Cidade
+                        Cidade *
                       </label>
                       <input
                         id="checkout-cidade"

@@ -9,6 +9,7 @@ import {
   getCatalogDimensions,
   getCatalogFeatures,
   getCatalogMaterials,
+  getMatchedCatalogColorFilterValues,
   matchesCatalogColors,
   matchesCatalogDimensionLimits,
   matchesCatalogDimensions,
@@ -203,4 +204,44 @@ test("abbreviated measurements in medidas enter numeric dimension filters withou
   };
   assert.deepEqual(getCatalogDimensions(onlyInDesc), {});
   assert.equal(getCatalogDimensionLabel(onlyInDesc), "Altura: 2,16 m · Largura: 1,65 m");
+});
+
+test("matched color facets stay consistent with matchesCatalogColors and reject fabric tokens", () => {
+  const torontoAzul = {
+    nome: "Sofá Retrátil Toronto Azul",
+    categoria: "Sofás",
+    cores: ["Bege", "Azul"],
+    variacoes_preco: [],
+  };
+  assert.deepEqual(getMatchedCatalogColorFilterValues(torontoAzul), ["Azul"]);
+  assert.equal(matchesCatalogColors(torontoAzul, "Bege"), false);
+  assert.equal(matchesCatalogColors(torontoAzul, "Azul"), true);
+
+  assert.deepEqual(
+    getCatalogColors({
+      nome: "Sofá Modular",
+      categoria: "Sofás",
+      cores: ["Corino Durango", "Veludo Bombom", "Veludo Azul"],
+    }),
+    ["Azul"],
+  );
+});
+
+test("normalizes 180 m typos to cm, deduplicates repeated segments, and indexes sofa widthCm", () => {
+  assert.equal(
+    cleanCatalogMeasurementText(
+      "Altura: 90 m · Largura: 180 m · Profundidade Aberto: 120 m · Largura: 180 m",
+    ),
+    "Altura: 90 cm · Largura: 180 cm · Profundidade Aberto: 120 cm",
+  );
+  const stilo = {
+    nome: "Sofá Cama Stilo Plus",
+    categoria: "Sofás Cama",
+    medidas: "Largura: 180 m · Profundidade aberta: 120 m",
+    descricao: "",
+  };
+  assert.deepEqual(getCatalogDimensions(stilo), {
+    widthCm: 180,
+    depthOpenCm: 120,
+  });
 });

@@ -205,6 +205,27 @@ export function cleanCatalogMeasurementText(value: string | null | undefined) {
     previous = cleaned;
     cleaned = cleaned.replace(trailingLabel, "").replace(/^[\s;,.·/|:-]+|[\s;,.·/|:-]+$/g, "");
   }
+  cleaned = cleaned.replace(
+    /\b((?:largura|larg|altura|alt|profundidade(?:\s+(?:fechad[oa]|abert[oa]))?|prof|comprimento|comp|di[aâ]metro)\.?\s*(?:\([^)]*\))?\s*[:=-]?\s*)(\d+(?:[.,]\d{1,3})?)\s*m(?![A-Za-zÀ-ÿ0-9_])/gi,
+    (full, prefix: string, num: string) => {
+      const amount = Number(num.replace(",", "."));
+      return Number.isFinite(amount) && amount >= 10 && amount <= 500 ? `${prefix}${num} cm` : full;
+    },
+  );
+  const seenDotSegments = new Set<string>();
+  const dedupedSegments = cleaned
+    .split(/\s*·\s*/)
+    .map((segment) => segment.trim())
+    .filter((segment) => {
+      if (!segment) return false;
+      const key = segment.replace(/\s+/g, " ").toLowerCase();
+      if (seenDotSegments.has(key)) return false;
+      seenDotSegments.add(key);
+      return true;
+    });
+  if (dedupedSegments.length > 0 && cleaned.includes("·")) {
+    cleaned = dedupedSegments.join(" · ");
+  }
   const hasMeasurementSignal =
     dimLabelPattern.test(cleaned) ||
     /\d+(?:[.,]\d+)?\s*(?:mm|cm|m)\b|\d+\s*[x×]\s*\d+/i.test(cleaned);
@@ -331,10 +352,16 @@ function getLabeledDimensions(value: string) {
           : raw === "prof"
             ? "Profundidade"
             : match[1][0].toUpperCase() + match[1].slice(1).toLowerCase();
+    const numeric = Number(match[2].replace(",", "."));
+    const rawUnit = match[3].toLowerCase();
+    const effectiveUnit =
+      rawUnit === "m" && Number.isFinite(numeric) && numeric >= 10 && numeric <= 500
+        ? "cm"
+        : rawUnit;
     return {
       label,
-      cm: getDimensionCm(Number(match[2].replace(",", ".")), match[3]),
-      text: label + ": " + formatDimension(match[2], match[3]),
+      cm: getDimensionCm(numeric, effectiveUnit),
+      text: label + ": " + formatDimension(match[2], effectiveUnit),
     };
   });
 }
@@ -384,16 +411,43 @@ export function getCatalogMaterials(product: SearchProduct) {
   return [...known, ...values.filter((value) => !normalizedKnown.has(normalize(value)))];
 }
 
+const nonColorMaterialWords = new Set([
+  "corino",
+  "courino",
+  "veludo",
+  "suede",
+  "linho",
+  "tecido",
+  "couro",
+  "mdf",
+  "mdp",
+  "madeira",
+  "vidro",
+  "metal",
+  "aco",
+  "ferro",
+  "espuma",
+  "molas",
+  "chenille",
+  "jacquard",
+  "boucle",
+  "animale",
+  "facto",
+]);
+
 export function getCatalogColors(product: SearchProduct) {
   const values = explicitValues(product.cores);
   const text = values.join(" ");
   const known = knownLabels(text, knownColors);
   const normalizedKnown = new Set(known.map(normalize));
   const extraValues = values.filter((value) => {
-    if (normalizedKnown.has(normalize(value))) return false;
+    const normalized = normalize(value);
+    if (normalizedKnown.has(normalized)) return false;
     if (knownLabels(value, knownColors).length > 0) return false;
     if (isNoiseColorToken(value) || /[/\\|;,]/.test(value)) return false;
-    return normalize(value).split(" ").length <= 2;
+    const words = normalized.split(" ").filter(Boolean);
+    if (words.some((word) => nonColorMaterialWords.has(word))) return false;
+    return words.length <= 2;
   });
   const all = [...new Set([...known, ...extraValues])];
   return all.filter((color) => {
@@ -413,6 +467,12 @@ export function getCatalogColorFilterValues(product: SearchProduct) {
     if (broader && !values.includes(broader)) values.push(broader);
   }
   return values;
+}
+
+export function getMatchedCatalogColorFilterValues(product: SearchProduct) {
+  return getCatalogColorFilterValues(product).filter((color) =>
+    matchesCatalogColors(product, color),
+  );
 }
 
 export function getCatalogFeatures(product: SearchProduct) {

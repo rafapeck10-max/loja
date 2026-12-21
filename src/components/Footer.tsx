@@ -14,7 +14,7 @@ export function Footer() {
     : PUBLIC_HELP_PAGES;
   return (
     <footer className="border-t border-gold/40 bg-deep-green text-sand">
-      <div className="mx-auto grid max-w-[1300px] gap-5 px-4 py-7 sm:grid-cols-3 sm:gap-8 sm:px-8 sm:py-10">
+      <div className="mx-auto grid max-w-[1300px] gap-5 px-4 py-7 sm:grid-cols-2 sm:gap-8 sm:px-8 sm:py-10 lg:grid-cols-4">
         <section>
           <Link
             to="/"
@@ -42,8 +42,13 @@ export function Footer() {
           >
             Móveis com pagamento na entrega
           </Link>
-          <nav className="mt-4" aria-label="Informações e ajuda">
-            <h2 className="mb-1 text-xs font-semibold text-gold">Informações e ajuda</h2>
+          <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-gold">
+            <Truck className="h-5 w-5 shrink-0" /> Pague somente na entrega
+          </p>
+        </section>
+        <section className="border-t border-white/10 pt-4 sm:border-0 sm:pt-0">
+          <nav aria-label="Informações e ajuda">
+            <h2 className="mb-1 text-sm text-gold">Informações e ajuda</h2>
             <ul className="flex flex-col">
               <li>
                 <Link
@@ -76,9 +81,6 @@ export function Footer() {
               )}
             </ul>
           </nav>
-          <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-gold">
-            <Truck className="h-5 w-5 shrink-0" /> Pague somente na entrega
-          </p>
         </section>
         <section className="border-t border-white/10 pt-4 sm:border-0 sm:pt-0">
           <h2 className="mb-2 text-sm text-gold">Fale com a Mobi</h2>

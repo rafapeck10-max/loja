@@ -81,6 +81,8 @@ export function publicDescription(description: string) {
 
   return kept
     .join("\n")
+    .replace(/(\d)\s*[?\uFFFD]%/g, "$1%")
+    .replace(/\uFFFD/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/\s+(Varia[cç][oõ]es de cor:)/gi, "\n\n$1")
     .trim();

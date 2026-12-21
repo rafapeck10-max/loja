@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { SlidersHorizontal } from "lucide-react";
 import { ProductCard, productDisplayPrice, type ProductBadge } from "@/components/ProductCard";
 import { FurnitureCategoryIcon, categoryDisplayLabel } from "@/components/CategoryNavigation";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
-import { categoryMatches, formatBRL, getCategory, getSubcategories } from "@/lib/constants";
+import {
+  CATEGORIES,
+  SUBCATEGORIES,
+  categoryMatches,
+  formatBRL,
+  getCategory,
+  getSubcategories,
+} from "@/lib/constants";
 import {
   catalogSearchScore,
-  getCatalogColorFilterValues,
   getCatalogDimensions,
   getCatalogFeatures,
   getCatalogMaterials,
+  getMatchedCatalogColorFilterValues,
   matchesCatalogColors,
   matchesCatalogDimensions,
   matchesCatalogDimensionLimits,
@@ -68,6 +75,7 @@ export function StoreCatalog({
   onCatalogStateChange?: (state: CatalogFilterState, page: number) => void;
 }) {
   const category = initialCategory;
+  const navigate = useNavigate();
   const configuration = useHomeConfiguration();
   const [filterState, setFilterState] = useState<CatalogFilterState>(() => ({
     ...DEFAULT_CATALOG_FILTERS,
@@ -100,11 +108,6 @@ export function StoreCatalog({
     "dimensions",
     "features",
   ];
-  const relatedTypes = getSubcategories(category).length
-    ? getSubcategories(category)
-    : category === "all"
-      ? quickCategories
-      : getSubcategories(room?.slug ?? "");
   useEffect(() => {
     if (filtersOpen && window.matchMedia("(max-width: 767px)").matches)
       filtersRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -137,6 +140,35 @@ export function StoreCatalog({
     );
     return result;
   }, [products, category, minPriceCents, maxPriceCents, validPriceRange, query, offers]);
+  const relatedTypes = useMemo(() => {
+    if (getSubcategories(category).length) return getSubcategories(category);
+    if (category !== "all") return getSubcategories(room?.slug ?? "");
+    if (query.trim() && baseFiltered.length > 0) {
+      const pool = [...SUBCATEGORIES, ...CATEGORIES];
+      const counts = new Map<string, { cat: (typeof pool)[number]; count: number }>();
+      for (const product of baseFiltered) {
+        const matchedSub = SUBCATEGORIES.find((item) =>
+          categoryMatches(product.categoria, item.slug),
+        );
+        const target =
+          matchedSub ??
+          CATEGORIES.find(
+            (item) =>
+              item.slug !== "sala-de-estar" && categoryMatches(product.categoria, item.slug),
+          );
+        if (!target) continue;
+        const entry = counts.get(target.slug);
+        if (entry) entry.count += 1;
+        else counts.set(target.slug, { cat: target, count: 1 });
+      }
+      const dynamic = [...counts.values()]
+        .sort((a, b) => b.count - a.count || a.cat.label.localeCompare(b.cat.label, "pt-BR"))
+        .slice(0, 6)
+        .map((entry) => entry.cat);
+      if (dynamic.length > 0) return dynamic;
+    }
+    return quickCategories;
+  }, [baseFiltered, category, query, room?.slug]);
   const materialOptions = useMemo(() => {
     const options = facetOptions(baseFiltered, getCatalogMaterials);
     return filterState.material !== "all" &&
@@ -145,7 +177,7 @@ export function StoreCatalog({
       : options;
   }, [baseFiltered, filterState.material]);
   const colorOptions = useMemo(() => {
-    const options = facetOptions(baseFiltered, getCatalogColorFilterValues);
+    const options = facetOptions(baseFiltered, getMatchedCatalogColorFilterValues);
     return filterState.color !== "all" && !options.some(([value]) => value === filterState.color)
       ? [[filterState.color, 0] as [string, number], ...options]
       : options;
@@ -215,6 +247,11 @@ export function StoreCatalog({
     return result;
   }, [baseFiltered, filterState, query]);
   const reset = () => {
+    if (activeFilterCount === 0 && !hasCustomSort && query.trim()) {
+      setFiltersOpen(false);
+      void navigate({ to: "/", search: { all: true, page: 1 }, hash: "catalogo" });
+      return;
+    }
     const next: CatalogFilterState = {
       ...DEFAULT_CATALOG_FILTERS,
       sort: query.trim() ? "relevant" : "recommended",
@@ -393,7 +430,7 @@ export function StoreCatalog({
           type="button"
           className="mobi-text-link"
           onClick={reset}
-          disabled={activeFilterCount === 0 && !hasCustomSort}
+          disabled={activeFilterCount === 0 && !hasCustomSort && !query.trim()}
         >
           Limpar
         </button>

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { HeroCarouselView } from "./HeroCarouselView";
 import { HomepageCategories } from "./HomepageCategories";
-import { CreditCard, Truck, MessageCircle } from "lucide-react";
+import { CreditCard, Truck, MessageCircle, ShieldCheck } from "lucide-react";
 import { ImageWithFallback } from "./ImageWithFallback";
 import { HomepageSectionOrder } from "./HomepageSectionOrder";
 import { HomeProductSection } from "./HomeProductSection";
@@ -54,6 +54,10 @@ export function HomepageContent({
               <div className="mobi-home-benefits mobi-wrap" aria-label="Como comprar na Mobi">
                 <span>
                   <Truck size={16} />
+                  Frete grátis na região
+                </span>
+                <span>
+                  <ShieldCheck size={16} />
                   Pague na entrega
                 </span>
                 <span>
