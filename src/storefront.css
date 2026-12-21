@@ -1669,8 +1669,14 @@
 }
 
 /* Página de produto Mobi: galeria e compra alinhadas sem inflar o conteúdo. */
+html {
+  scroll-padding-top: calc(var(--mobi-header-height, 152px) + 16px);
+}
 .mobi-product-page {
   color: var(--cacau);
+}
+.mobi-product-page :is(button, a, input, select, section, aside, [id]) {
+  scroll-margin-top: calc(var(--mobi-header-height, 152px) + 16px);
 }
 @media (min-width: 1024px) {
   .mobi-product-gallery-column {
@@ -1972,6 +1978,8 @@
   display: grid;
   width: 44px;
   height: 44px;
+  min-height: 44px;
+  border-radius: 0;
   place-items: center;
   color: var(--cacau);
   cursor: pointer;
@@ -1986,7 +1994,7 @@
   font-size: 14px;
   font-weight: 700;
 }
-.mobi-product-actions button,
+.mobi-product-buy-now,
 .mobi-product-sticky-button,
 .mobi-product-delivery-link,
 .mobi-product-payment-close {

@@ -15,12 +15,14 @@ export function productMeasurements(value: string | null): ProductMeasure[] {
     const amount = Number(number.replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0) return;
     const normalizedUnit = unit.toLowerCase();
-    const centimetres = amount * (normalizedUnit === "m" ? 100 : normalizedUnit === "mm" ? 0.1 : 1);
+    const effectiveUnit =
+      normalizedUnit === "m" && amount >= 10 && amount <= 500 ? "cm" : normalizedUnit;
+    const centimetres = amount * (effectiveUnit === "m" ? 100 : effectiveUnit === "mm" ? 0.1 : 1);
     const previous = canonicalValues.get(label);
     if (previous !== undefined && Math.abs(previous - centimetres) > 0.0001) conflicting = true;
     if (!measures.has(label)) {
       canonicalValues.set(label, centimetres);
-      measures.set(label, { label, value: `${number.replace(".", ",")} ${normalizedUnit}`, icon });
+      measures.set(label, { label, value: `${number.replace(".", ",")} ${effectiveUnit}`, icon });
     }
   };
 

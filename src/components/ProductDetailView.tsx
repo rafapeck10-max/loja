@@ -35,6 +35,7 @@ import { useCart } from "@/lib/cart-context";
 import { parseProductPublicCopy, type DescriptionBlock } from "@/lib/product-copy";
 import { cleanCatalogMeasurementText, isNoiseColorToken } from "@/lib/catalog-search";
 import { cardQuote } from "@/lib/payment";
+import { findColorImageIndex } from "@/lib/product-color-image";
 import { productMeasurements } from "@/lib/product-measurements";
 import { catalogUrlSearch, parseCatalogReturnSearch } from "@/lib/catalog-url-state";
 import type { CepCoverageResult } from "@/lib/delivery-coverage";
@@ -278,6 +279,11 @@ export function ProductDetailView({
 
   const addToCart = () => {
     if (isOutOfStock) return;
+    const matchedColorImgIdx = findColorImageIndex(images, currentColor);
+    const cartImage =
+      (matchedColorImgIdx >= 0 ? images[matchedColorImgIdx] : images[activePhoto]) ||
+      product.imagem_url ||
+      images[0];
     addItem({
       id: product.id,
       name: product.nome,
@@ -286,7 +292,7 @@ export function ProductDetailView({
       cardRateVerification: payment.rateVerification,
       paymentConfigId: payment.configId,
       installmentCount: MAX_INSTALLMENTS,
-      img: product.imagem_url || images[0],
+      img: cartImage,
       quantity,
       color: currentColor,
       variant: selectedOption?.name ?? null,
@@ -617,7 +623,11 @@ export function ProductDetailView({
                     type="button"
                     aria-pressed={currentColor === color}
                     className={`mobi-product-color ${currentColor === color ? "is-selected" : ""}`}
-                    onClick={() => setSelectedColor(color)}
+                    onClick={() => {
+                      setSelectedColor(color);
+                      const matched = findColorImageIndex(images, color);
+                      if (matched >= 0) setActiveImage(matched);
+                    }}
                   >
                     {color}
                   </button>
@@ -658,29 +668,58 @@ export function ProductDetailView({
             )}
           </div>
 
-          <div className="mobi-product-quantity-row mt-4 flex flex-wrap items-end gap-4">
-            <div>
-              <span className="mb-1.5 block text-sm font-semibold text-cacau">Quantidade</span>
-              <div className="mobi-product-quantity-control" aria-label="Quantidade">
-                <button
-                  type="button"
-                  aria-label="Diminuir quantidade"
-                  disabled={isOutOfStock || quantity <= 1}
-                  onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                >
-                  <Minus size={16} aria-hidden="true" />
-                </button>
-                <output aria-live="polite">{quantity}</output>
-                <button
-                  type="button"
-                  aria-label="Aumentar quantidade"
-                  disabled={isOutOfStock}
-                  onClick={() => setQuantity((value) => value + 1)}
-                >
-                  <Plus size={16} aria-hidden="true" />
-                </button>
+          <div className="mobi-product-actions mt-4 grid gap-2">
+            <div className="mobi-product-quantity-row flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="shrink-0">
+                <span className="mb-1.5 block text-sm font-semibold text-cacau">Quantidade</span>
+                <div className="mobi-product-quantity-control" aria-label="Quantidade">
+                  <button
+                    type="button"
+                    aria-label="Diminuir quantidade"
+                    disabled={isOutOfStock || quantity <= 1}
+                    onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                  >
+                    <Minus size={16} aria-hidden="true" />
+                  </button>
+                  <output aria-live="polite">{quantity}</output>
+                  <button
+                    type="button"
+                    aria-label="Aumentar quantidade"
+                    disabled={isOutOfStock}
+                    onClick={() => setQuantity((value) => value + 1)}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
+              {isOutOfStock ? (
+                <button
+                  type="button"
+                  disabled
+                  className="mobi-product-buy-now flex-1 cursor-not-allowed opacity-60"
+                >
+                  Indisponível no momento
+                </button>
+              ) : (
+                <button type="button" onClick={addToCart} className="mobi-product-buy-now flex-1">
+                  Comprar agora
+                </button>
+              )}
             </div>
+            {isOutOfStock && (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() =>
+                  trackWhatsAppClick({ source: "pdp_out_of_stock", productName: product.nome })
+                }
+                className="mobi-product-delivery-link inline-flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-semibold"
+              >
+                Consultar opções similares pelo WhatsApp
+              </a>
+            )}
+            <p>Revise no carrinho e combine o pedido com a Mobi. Pagamento somente na entrega.</p>
           </div>
 
           <aside className="mobi-product-assembly" aria-label="Atenção à montagem">
@@ -693,36 +732,6 @@ export function ProductDetailView({
               Consulte disponibilidade e valores.
             </p>
           </aside>
-
-          <div className="mobi-product-actions mt-4 grid gap-2">
-            {isOutOfStock ? (
-              <>
-                <button
-                  type="button"
-                  disabled
-                  className="mobi-product-buy-now cursor-not-allowed opacity-60"
-                >
-                  Indisponível no momento
-                </button>
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() =>
-                    trackWhatsAppClick({ source: "pdp_out_of_stock", productName: product.nome })
-                  }
-                  className="mobi-product-delivery-link inline-flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-semibold"
-                >
-                  Consultar opções similares pelo WhatsApp
-                </a>
-              </>
-            ) : (
-              <button type="button" onClick={addToCart} className="mobi-product-buy-now">
-                Comprar agora
-              </button>
-            )}
-            <p>Revise no carrinho e combine o pedido com a Mobi. Pagamento somente na entrega.</p>
-          </div>
 
           <section className="mobi-product-delivery mt-4 rounded-xl border border-cacau/10 bg-white p-4">
             <div className="flex items-start gap-3">

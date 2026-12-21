@@ -55,9 +55,16 @@ export function ProductCard({
   );
   const categoryLabel =
     category?.slug === "decoracao" ? "Decoração" : (category?.shortLabel ?? produto.categoria);
+  const compactDimension = getCatalogDimensionLabel(produto)
+    .replace(/\bProfundidade fechada:/gi, "Prof. fech.")
+    .replace(/\bProfundidade aberta:/gi, "Prof. ab.")
+    .replace(/\bProfundidade:/gi, "Prof.")
+    .replace(/\bLargura:/gi, "Larg.")
+    .replace(/\bAltura:/gi, "Alt.")
+    .replace(/\bComprimento:/gi, "Comp.");
   const detail =
     [
-      getCatalogDimensionLabel(produto),
+      compactDimension,
       getCatalogMaterials(produto).slice(0, 2).join(" / "),
       getCatalogColors(produto).slice(0, 2).join(" / "),
     ]

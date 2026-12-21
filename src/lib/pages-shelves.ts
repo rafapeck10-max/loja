@@ -459,7 +459,7 @@ export function sectionProducts(
 ): Produto[] {
   const weekly = weeklyHomepageProducts(products),
     fresh = newHomepageProducts(products, date),
-    room = roomHomepageProducts(products);
+    room = roomHomepageProducts(products, new Set(weekly.map((p) => p.id)));
   if (id === "weekly") return weekly;
   if (id === "new") return selectedShelfProducts(fresh, products, selection);
   if (id === "room") return selectedShelfProducts(room, products, selection);

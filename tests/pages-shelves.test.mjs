@@ -219,3 +219,35 @@ test("manual shelf editor rejects duplicate, ineligible and over-limit additions
   draft = chooseShelfProduct(draft, data, "room", "a");
   assert.throws(() => chooseShelfProduct(draft, data, "room", "b"), /quatro/);
 });
+
+test("room shelf prioritizes non-weekly products and falls back when fewer than 4 remain", () => {
+  const roomProducts = [
+    product("w1", { categoria: "Sofás", vitrine_semana_ordem: 1 }),
+    product("r1", { categoria: "Sofás" }),
+    product("r2", { categoria: "Poltronas" }),
+    product("r3", { categoria: "Homes" }),
+    product("r4", { categoria: "Aparadores" }),
+  ];
+  const storefrontEnough = toStorefrontProducts(roomProducts, {
+    weeklyIds: ["w1"],
+    settings: {},
+  });
+  const roomIds = sectionProducts("room", storefrontEnough, new Date("2026-11-09T12:00:00Z")).map(
+    (p) => p.id,
+  );
+  assert.deepEqual(roomIds, ["r1", "r2", "r3", "r4"]);
+
+  const fewProducts = [
+    product("w1", { categoria: "Sofás", vitrine_semana_ordem: 1 }),
+    product("r1", { categoria: "Sofás" }),
+    product("r2", { categoria: "Homes" }),
+  ];
+  const storefrontFew = toStorefrontProducts(fewProducts, {
+    weeklyIds: ["w1"],
+    settings: {},
+  });
+  assert.deepEqual(
+    sectionProducts("room", storefrontFew, new Date("2026-11-09T12:00:00Z")).map((p) => p.id),
+    ["r1", "r2", "w1"],
+  );
+});

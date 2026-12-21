@@ -102,3 +102,15 @@ test("does not confuse board thickness later in sentence with depth or drop open
     [],
   );
 });
+
+test("normalizes supplier meter typos between 10 and 500 to centimetres", () => {
+  assert.deepEqual(values("Largura: 180 m · Altura: 90 m · Profundidade aberta: 120 m"), {
+    Largura: "180 cm",
+    Altura: "90 cm",
+    "Profundidade aberta": "120 cm",
+  });
+  assert.deepEqual(values("Largura: 2,30 m · Altura: 95 cm"), {
+    Largura: "2,30 m",
+    Altura: "95 cm",
+  });
+});
