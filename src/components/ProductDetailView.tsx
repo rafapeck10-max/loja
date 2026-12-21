@@ -382,15 +382,15 @@ export function ProductDetailView({
   };
 
   return (
-    <div className="mobi-product-page mx-auto w-full min-w-0 max-w-[1280px] px-4 pb-10 pt-3 sm:px-6 lg:px-8 lg:pb-12 lg:pt-3">
+    <div className="mobi-product-page mx-auto w-full min-w-0 max-w-[1280px] px-4 pb-10 pt-3 sm:px-6 lg:px-8 lg:pb-12 lg:pt-1.5">
       <nav
         aria-label="Caminho da página"
-        className="mb-2 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-text-light"
+        className="mb-2 flex min-w-0 items-center gap-2 overflow-hidden text-xs text-text-light lg:mb-1.5"
       >
         <Link
           to="/"
           search={{}}
-          className="inline-flex min-h-11 shrink-0 items-center text-inherit no-underline hover:text-price-green"
+          className="inline-flex min-h-11 shrink-0 items-center text-inherit no-underline hover:text-price-green lg:min-h-7"
         >
           Início
         </Link>
@@ -410,7 +410,7 @@ export function ProductDetailView({
             }}
             hash="catalogo"
             resetScroll={false}
-            className="inline-flex min-h-11 shrink-0 items-center text-inherit no-underline hover:text-price-green"
+            className="inline-flex min-h-11 shrink-0 items-center text-inherit no-underline hover:text-price-green lg:min-h-7"
           >
             {returnContext.q
               ? `Busca: “${returnContext.q}”`
@@ -424,7 +424,7 @@ export function ProductDetailView({
             params={{ slug: returnCategory ?? categorySlug(product.categoria) }}
             search={catalogUrlSearch(returnContext, returnPage ?? returnContext.page)}
             resetScroll={false}
-            className="inline-flex min-h-11 shrink-0 items-center text-inherit no-underline hover:text-price-green"
+            className="inline-flex min-h-11 shrink-0 items-center text-inherit no-underline hover:text-price-green lg:min-h-7"
           >
             {product.categoria}
           </Link>
@@ -615,7 +615,7 @@ export function ProductDetailView({
               <span>{saved ? "Salvo" : "Favoritar"}</span>
             </button>
           </div>
-          <h1 className="mobi-product-title text-2xl font-semibold leading-tight text-deep-green sm:text-3xl">
+          <h1 className="mobi-product-title text-2xl font-semibold leading-tight text-deep-green sm:text-3xl lg:text-[26px] lg:leading-[1.2]">
             {product.nome}
           </h1>
           {reference ? <p className="mobi-product-reference">Referência: {reference}</p> : null}
@@ -702,7 +702,7 @@ export function ProductDetailView({
             </fieldset>
           )}
 
-          <div className="mobi-product-price-panel mt-2.5 rounded-xl border border-cacau/10 border-l-4 border-l-gold bg-white p-3.5 sm:p-4">
+          <div className="mobi-product-price-panel mt-2.5 rounded-xl border border-cacau/10 border-l-4 border-l-gold bg-white p-3.5 sm:p-4 lg:p-3">
             <ProductPriceDisplay
               oldPrice={displayOldPrice}
               price={currentPrice}
@@ -711,7 +711,7 @@ export function ProductDetailView({
             <button
               type="button"
               onClick={() => setPaymentOpen(true)}
-              className="mobi-product-payment-link mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-price-green underline decoration-price-green/40 underline-offset-4 hover:decoration-price-green"
+              className="mobi-product-payment-link mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-price-green underline decoration-price-green/40 underline-offset-4 hover:decoration-price-green lg:min-h-8"
             >
               <CreditCard size={17} aria-hidden="true" /> Ver condições de pagamento
             </button>

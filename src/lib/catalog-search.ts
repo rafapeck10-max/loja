@@ -242,16 +242,27 @@ const broaderColors: Record<string, string> = {
 const featureOptions = [
   { label: "Retrátil", terms: ["retratil", "retrateis"] },
   { label: "Reclinável", terms: ["reclinavel", "reclinaveis"] },
+  { label: "Sofá-cama", terms: ["sofa cama"] },
   { label: "Com baú", terms: ["bau"] },
   { label: "Com chaise", terms: ["chaise"] },
   { label: "Bicama", terms: ["bicama"] },
   { label: "Cama box", terms: ["cama box"] },
   { label: "Extensível", terms: ["extensivel"] },
-  { label: "Com espelho", terms: ["espelho", "espelhado"] },
+  {
+    label: "Com espelho",
+    terms: ["espelho", "espelhado", "espelhada", "espelhados", "espelhadas"],
+  },
   { label: "Portas de correr", terms: ["porta de correr", "portas de correr"] },
   { label: "Com gavetas", terms: ["gaveta", "gavetas"] },
   { label: "Modulado", terms: ["modulado", "modulada", "modulados", "moduladas"] },
 ] as const;
+
+function stripNegatedFeaturePhrases(value: string) {
+  return normalize(value).replace(
+    /\bsem\s+(?:\d+\s+)?(?:espelhos?|espelhad[oa]s?|bau|baus|chaise|gavetas?|portas?\s+de\s+correr|retrat(?:il|eis)|reclinav(?:el|eis)|bicama|cama\s+box|extensivel|modulad[oa]s?)\b/g,
+    " ",
+  );
+}
 
 const families: Record<string, readonly string[]> = {
   sofa: ["sofas"],
@@ -478,7 +489,9 @@ export function getMatchedCatalogColorFilterValues(product: SearchProduct) {
 
 export function getCatalogFeatures(product: SearchProduct) {
   const values = explicitValues(product.caracteristicas);
-  const text = values.join(" ");
+  const text = [values.join(" "), stripNegatedFeaturePhrases(product.nome ?? "")]
+    .filter(Boolean)
+    .join(" ");
   const known = knownLabels(text, featureOptions);
   const normalizedKnown = new Set(known.map(normalize));
   return [...known, ...values.filter((value) => !normalizedKnown.has(normalize(value)))];

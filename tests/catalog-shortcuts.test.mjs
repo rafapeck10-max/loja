@@ -66,3 +66,43 @@ test("activates and toggles shortcuts back to default filter values", () => {
   assert.equal(isCatalogShortcutActive(shortcut, activeState), true);
   assert.deepEqual(toggleCatalogShortcutPatch(shortcut, activeState), { widthMaxCm: "" });
 });
+
+test("surfaces sofa feature shortcuts from product titles when caracteristicas is absent", () => {
+  const supabaseShapedSofas = [
+    {
+      nome: "Sofá Retrátil e Reclinável Gold 230 cm",
+      categoria: "Sofás",
+      descricao: "Disponível em várias cores.",
+      preco_novo: 2499,
+      variacoes_preco: [],
+    },
+    {
+      nome: "Sofá-cama 3 lugares Marrom Stilo Plus",
+      categoria: "Sofás Cama",
+      descricao: "Conforto para visitas.",
+      preco_novo: 1699,
+      variacoes_preco: [],
+    },
+    {
+      nome: "Sofá Modular com Chaise",
+      categoria: "Sofás",
+      descricao: "Amplo espaço.",
+      preco_novo: 2999,
+      variacoes_preco: [],
+    },
+    {
+      nome: "Sofá Fixo 2 lugares",
+      categoria: "Sofás",
+      descricao: "Também temos versão bicama na descrição.",
+      preco_novo: 1799,
+      variacoes_preco: [],
+    },
+  ];
+  const ids = guidedShortcutsForCategory("sofas", supabaseShapedSofas).map((s) => s.id);
+  assert.ok(ids.includes("retratil"));
+  assert.ok(ids.includes("reclinavel"));
+  assert.ok(ids.includes("sofa-cama"));
+  assert.ok(ids.includes("com-chaise"));
+  assert.ok(!ids.includes("compacto-200"));
+  assert.ok(!ids.includes("ate-1500"));
+});

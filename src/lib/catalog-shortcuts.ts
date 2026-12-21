@@ -1,9 +1,4 @@
-import {
-  matchesCatalogDimensionLimits,
-  matchesCatalogFeatures,
-  matchesCatalogSearch,
-} from "./catalog-search.ts";
-import { categoryMatches } from "./constants.ts";
+import { matchesCatalogDimensionLimits, matchesCatalogFeatures } from "./catalog-search.ts";
 import type { CatalogFilterState } from "./catalog-url-state.ts";
 import { productDisplayPrice } from "./product-display-price.ts";
 
@@ -27,7 +22,6 @@ export interface CatalogShortcut {
   id: string;
   label: string;
   patch: Partial<CatalogFilterState>;
-  searchKeyword?: string;
 }
 
 const DEFAULT_RESET_VALUES: Record<string, string> = {
@@ -47,12 +41,7 @@ const SOFA_SHORTCUTS: readonly CatalogShortcut[] = [
   { id: "compacto-200", label: "Sala compacta (até 2,00 m)", patch: { widthMaxCm: "200" } },
   { id: "retratil", label: "Retrátil", patch: { feature: "Retrátil" } },
   { id: "reclinavel", label: "Reclinável", patch: { feature: "Reclinável" } },
-  {
-    id: "sofa-cama",
-    label: "Sofá-cama",
-    patch: { feature: "Com baú" },
-    searchKeyword: "sofa-cama",
-  },
+  { id: "sofa-cama", label: "Sofá-cama", patch: { feature: "Sofá-cama" } },
   { id: "com-chaise", label: "Com chaise", patch: { feature: "Com chaise" } },
   { id: "ate-1500", label: "Até R$ 1.500", patch: { maxPrice: "1500" } },
 ];
@@ -98,7 +87,7 @@ function shortcutCandidates(categorySlug: string): readonly CatalogShortcut[] {
     categorySlug === "sofas-de-canto" ||
     categorySlug === "sala-de-estar"
   ) {
-    return SOFA_SHORTCUTS.filter((item) => !item.searchKeyword);
+    return SOFA_SHORTCUTS;
   }
   if (
     categorySlug === "dormitorios" ||
@@ -148,10 +137,6 @@ function productMatchesShortcut(product: ShortcutProduct, shortcut: CatalogShort
       return false;
     }
   }
-  if (shortcut.searchKeyword && !matchesCatalogSearch(product, shortcut.searchKeyword)) {
-    return false;
-  }
-  if (categoryMatches(product.categoria, "sofas") || product.categoria) return true;
   return true;
 }
 
