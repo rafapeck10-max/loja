@@ -245,3 +245,46 @@ test("normalizes 180 m typos to cm, deduplicates repeated segments, and indexes 
     depthOpenCm: 120,
   });
 });
+
+test("extracts features from product.nome without reading descricao and strips negated phrases", () => {
+  assert.deepEqual(
+    getCatalogFeatures({
+      nome: "Sofá Retrátil e Reclinável Gold 230 cm",
+      categoria: "Sofás",
+      descricao: "Com chaise opcional.",
+    }),
+    ["Retrátil", "Reclinável"],
+  );
+  assert.deepEqual(
+    getCatalogFeatures({
+      nome: "Sofá-cama 3 lugares Marrom Stilo Plus com chaise",
+      categoria: "Sofás Cama",
+      descricao: "Revestimento macio.",
+    }),
+    ["Sofá-cama", "Com chaise"],
+  );
+  assert.deepEqual(
+    getCatalogFeatures({
+      nome: "Roupeiro Athenas 3 portas (2 ripadas e 1 espelhada) com 4 gavetas",
+      categoria: "Roupeiros",
+      descricao: "Portas de correr.",
+    }),
+    ["Com espelho", "Com gavetas"],
+  );
+  assert.deepEqual(
+    getCatalogFeatures({
+      nome: "Guarda-roupa 6 portas sem espelho",
+      categoria: "Roupeiros",
+      descricao: "Com espelho amplo na descrição.",
+    }),
+    [],
+  );
+  assert.deepEqual(
+    getCatalogFeatures({
+      nome: "Cama Box Casal sem baú",
+      categoria: "Cama Box",
+      descricao: "Opção com baú disponível.",
+    }),
+    ["Cama box"],
+  );
+});

@@ -3106,4 +3106,20 @@ html {
   line-height: 1.55;
   color: #4f584d;
 }
+@media (min-width: 1024px) {
+  .mobi-product-save-btn {
+    min-height: 34px;
+    padding: 0 11px;
+  }
+  .mobi-product-reference {
+    margin-top: 3px;
+  }
+  .mobi-product-color-summary,
+  .mobi-product-colors {
+    margin-top: 8px;
+  }
+  .mobi-product-price-panel .mobi-price-display-value {
+    font-size: clamp(28px, 2.6vw, 36px);
+  }
+}
 
