@@ -206,6 +206,7 @@ function RootComponent() {
   });
   const isAdminRoute = pathname.replace(/\/$/, "") === "/admin";
   const isLinksRoute = pathname.replace(/\/$/, "") === "/links";
+  const isProductRoute = pathname.startsWith("/produto/");
   const isHelpRoute =
     pathname.replace(/\/$/, "") === "/ajuda" || pathname.replace(/\/$/, "").startsWith("/ajuda/");
 
@@ -244,7 +245,7 @@ function RootComponent() {
                 </main>
                 {!isLinksRoute && !isAdminRoute && <Footer />}
               </div>
-              {!isAdminRoute && !isLinksRoute && <WhatsAppFloat />}
+              {!isAdminRoute && !isLinksRoute && !isProductRoute && <WhatsAppFloat />}
               <CartDrawer />
               <FavoritesDrawer />
               <MenuDrawer />
