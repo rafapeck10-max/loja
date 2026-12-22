@@ -12,11 +12,11 @@ import {
 } from "@/lib/delivery-coverage";
 
 function formatShortLocation(result: CepCoverageResult): string {
-  const parts = [
-    result.address?.bairro,
-    [result.address?.localidade, result.address?.uf].filter(Boolean).join(" - "),
-  ].filter(Boolean);
-  return parts.join(", ") || result.regionLabel || result.cep;
+  const bairro = result.address?.bairro?.trim();
+  const localidade = result.address?.localidade?.trim();
+  if (bairro && localidade) return `${bairro}, ${localidade}`;
+  const cityUf = [localidade, result.address?.uf?.trim()].filter(Boolean).join(" - ");
+  return bairro || cityUf || result.regionLabel || result.cep;
 }
 
 export function HomeCepBar() {
@@ -84,41 +84,58 @@ export function HomeCepBar() {
           }`}
         >
           <div className="mobi-home-cep-status-main">
-            {result.status === "eligible" ? (
-              <CheckCircle2 size={18} aria-hidden="true" />
-            ) : result.status === "excluded_belford_roxo" ? (
-              <XCircle size={18} aria-hidden="true" />
-            ) : (
-              <AlertTriangle size={18} aria-hidden="true" />
-            )}
-            <span>
+            <span className="mobi-home-cep-status-icon" aria-hidden="true">
+              {result.status === "eligible" ? (
+                <CheckCircle2 size={16} />
+              ) : result.status === "excluded_belford_roxo" ? (
+                <XCircle size={16} />
+              ) : (
+                <AlertTriangle size={16} />
+              )}
+            </span>
+            <div className="mobi-home-cep-status-copy">
               {result.status === "eligible" ? (
                 <>
-                  <strong>Frete grátis confirmado para {formatShortLocation(result)}</strong> ·{" "}
-                  {result.deadlineLabel ?? "até 7 dias úteis"}
+                  <p className="mobi-home-cep-status-title">
+                    <strong>Frete grátis</strong> · {formatShortLocation(result)}
+                  </p>
+                  <p className="mobi-home-cep-status-sub">
+                    Entrega em {result.deadlineLabel ?? "até 7 dias úteis"}
+                  </p>
                 </>
               ) : result.status === "excluded_belford_roxo" ? (
                 <>
-                  <strong>Não atendemos Belford Roxo ({result.cep}).</strong> Consulte outro
-                  endereço no WhatsApp.
+                  <p className="mobi-home-cep-status-title">
+                    <strong>Sem entrega em Belford Roxo</strong> ({result.cep})
+                  </p>
+                  <p className="mobi-home-cep-status-sub">Consulte outro endereço no WhatsApp.</p>
                 </>
               ) : (
                 <>
-                  <strong>CEP {result.cep} fora do raio padrão de 30 km.</strong>{" "}
-                  <a
-                    href={`${WHATSAPP_URL}?text=${encodeURIComponent(`Olá, Mobi! Consultei meu CEP ${result.cep} e gostaria de confirmar se há atendimento.`)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => trackWhatsAppClick({ source: "home_cep_bar" })}
-                  >
-                    Confirmar no WhatsApp
-                  </a>
+                  <p className="mobi-home-cep-status-title">
+                    <strong>CEP {result.cep}</strong> fora do raio de 30 km
+                  </p>
+                  <p className="mobi-home-cep-status-sub">
+                    <a
+                      href={`${WHATSAPP_URL}?text=${encodeURIComponent(`Olá, Mobi! Consultei meu CEP ${result.cep} e gostaria de confirmar se há atendimento.`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => trackWhatsAppClick({ source: "home_cep_bar" })}
+                    >
+                      Confirmar atendimento no WhatsApp
+                    </a>
+                  </p>
                 </>
               )}
-            </span>
+            </div>
           </div>
-          <button type="button" className="mobi-home-cep-change" onClick={() => setEditing(true)}>
-            Trocar CEP
+          <button
+            type="button"
+            className="mobi-home-cep-change"
+            aria-label="Trocar CEP"
+            onClick={() => setEditing(true)}
+          >
+            Trocar
           </button>
         </div>
       ) : (
