@@ -266,17 +266,22 @@ export function ProductDetailView({
   }, [product.id]);
 
   useEffect(() => {
-    const target = buyActionsRef.current;
-    if (!target || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        setShowMobileSticky(!entry.isIntersecting && entry.boundingClientRect.bottom < 120);
-      },
-      { threshold: 0 },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
+    const update = () => {
+      const target = buyActionsRef.current;
+      if (!target) {
+        setShowMobileSticky(false);
+        return;
+      }
+      const rect = target.getBoundingClientRect();
+      setShowMobileSticky(rect.bottom < 120 && window.scrollY > 180);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
   }, [product.id]);
 
   useEffect(() => {
