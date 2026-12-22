@@ -137,3 +137,13 @@
     column-gap: 4px;
   }
 }
+@media (max-width: 600px) {
+  .mobi-product .mobi-price-display--card .mobi-price-display-value {
+    font-size: 19px;
+  }
+  .mobi-price-display--card .mobi-price-display-card {
+    margin-top: 4px;
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+}

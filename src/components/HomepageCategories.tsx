@@ -49,7 +49,6 @@ export function HomepageCategories({
         aria-label="Comprar por ambiente"
         style={{
           gridTemplateColumns: `repeat(${rooms.length}, minmax(0, 1fr))`,
-          maxWidth: `${(600 / HOMEPAGE_ROOMS.length) * rooms.length}px`,
         }}
       >
         {rooms.map((room) => (

@@ -638,24 +638,37 @@ export function StoreCatalog({
           ))}
         </nav>
       )}
-      {guidedShortcuts.length > 0 && (
-        <div className="mobi-guided-shortcuts" role="group" aria-label="Atalhos rápidos de escolha">
-          {guidedShortcuts.map((shortcut) => {
-            const active = isCatalogShortcutActive(shortcut, filterState);
-            return (
-              <button
-                key={shortcut.id}
-                type="button"
-                aria-pressed={active}
-                className={active ? "is-active" : ""}
-                onClick={() => updateFilters(toggleCatalogShortcutPatch(shortcut, filterState))}
-              >
-                {shortcut.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {(() => {
+        const relatedSlugs = new Set(relatedTypes.map((item) => item.slug));
+        const visibleShortcuts = guidedShortcuts.filter((shortcut) => {
+          if (shortcut.id === "sofa-cama" && relatedSlugs.has("sofas-cama")) return false;
+          if (shortcut.id === "cama-box" && relatedSlugs.has("cama-box")) return false;
+          return true;
+        });
+        if (!visibleShortcuts.length) return null;
+        return (
+          <div
+            className="mobi-guided-shortcuts"
+            role="group"
+            aria-label="Atalhos rápidos de escolha"
+          >
+            {visibleShortcuts.map((shortcut) => {
+              const active = isCatalogShortcutActive(shortcut, filterState);
+              return (
+                <button
+                  key={shortcut.id}
+                  type="button"
+                  aria-pressed={active}
+                  className={active ? "is-active" : ""}
+                  onClick={() => updateFilters(toggleCatalogShortcutPatch(shortcut, filterState))}
+                >
+                  {shortcut.label}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
       <div className="mobi-catalog-layout">
         <aside
           ref={filtersRef}

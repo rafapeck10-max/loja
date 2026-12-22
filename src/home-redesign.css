@@ -166,11 +166,11 @@
 }
 .mobi-home-carousel {
   position: relative;
-  width: calc(100% - 96px);
-  max-width: 1300px;
-  margin: 12px auto 0;
+  width: calc(100% - 64px);
+  max-width: 1216px;
+  margin: 14px auto 0;
   background: #f0eadc;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
 }
 .mobi-home-carousel .mobi-hero,
@@ -289,11 +289,11 @@
   position: relative;
   right: auto;
   bottom: auto;
-  background: #faf9f5;
+  background: transparent;
   border: 0;
   border-radius: 0;
   z-index: 3;
-  padding: 2px 0;
+  padding: 2px 0 0;
 }
 .mobi-carousel-controls button {
   min-height: 44px;
@@ -472,6 +472,13 @@
   box-shadow: none;
   background: #fff;
   overflow: hidden;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.store-shell .mobi-product:hover {
+  border-color: #cfc6b2;
+  box-shadow: 0 8px 24px rgb(46 63 50 / 7%);
 }
 .store-shell .mobi-photo {
   aspect-ratio: 1.35;
@@ -534,7 +541,7 @@
   border: 0;
   padding: 0;
   min-height: 0;
-  margin: 0 0 12px;
+  margin: auto 0 12px;
 }
 .store-shell .mobi-price-label {
   font-size: 10px;
@@ -565,16 +572,19 @@
 .store-shell .mobi-product-cta {
   min-height: 44px;
   padding: 10px 12px;
-  border-radius: 5px;
-  background: #f5f6f1;
-  border: 1px solid #d9dfd1;
-  color: #31482f;
+  border-radius: 6px;
+  background: #fff;
+  border: 1.5px solid #2e3f32;
+  color: #2e3f32;
   font-size: 12px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: auto;
+  margin-top: 0;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
 }
 .store-shell .mobi-product-cta:hover {
   background: #2e3f32;
@@ -978,7 +988,8 @@
   }
   .store-shell .mobi-detail {
     font-size: 10px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
+    -webkit-line-clamp: 1;
   }
   .store-shell .mobi-badge-row {
     padding: 0 10px;
@@ -994,7 +1005,7 @@
   }
   .store-shell .mobi-price-panel {
     min-height: 0;
-    margin-bottom: 10px;
+    margin: auto 0 8px;
     padding: 0;
   }
   .store-shell .mobi-price {
@@ -1052,6 +1063,8 @@
 .store-shell .mobi-photo {
   padding: 0;
   aspect-ratio: 1;
+  background: #f7f6f2;
+  border-bottom: 1px solid #ece9e0;
 }
 .store-shell .mobi-photo img {
   display: block;
@@ -1067,18 +1080,19 @@
   padding-bottom: 0;
 }
 .store-shell .mobi-shop-heading {
-  justify-content: center;
+  justify-content: space-between;
   margin-bottom: 10px;
 }
 .store-shell .mobi-shop-heading > span {
   display: none;
 }
 .store-shell .mobi-photo-categories {
-  width: min(100%, 600px);
+  width: 100%;
+  max-width: none;
   margin-inline: auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 16px;
   overflow: visible;
   scroll-snap-type: none;
   padding-bottom: 0;
@@ -1113,12 +1127,12 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
   margin-bottom: 9px;
-  padding: 8px;
+  padding: 12px;
   overflow: hidden;
-  background: #f8f5ef;
-  border-bottom: 1px solid #efe9dd;
+  background: #f7f6f2;
+  border-bottom: 1px solid #ece9e0;
 }
 .store-shell .mobi-category-photo img {
   width: 100%;
@@ -1139,7 +1153,7 @@
     margin-bottom: 10px;
   }
   .store-shell .mobi-shop-heading h2 {
-    text-align: center;
+    text-align: left;
   }
   .store-shell .mobi-photo-categories {
     display: grid;
@@ -1154,9 +1168,10 @@
   }
   .store-shell .mobi-category-photo {
     height: auto;
-    aspect-ratio: 1;
+    aspect-ratio: 4 / 3;
     margin-bottom: 8px;
-    padding: 0;
+    padding: 6px;
+    background: #f7f6f2;
   }
 }
 /* The same layout can be forced inside the media editor's responsive frame. */
@@ -1448,31 +1463,48 @@
 }
 .mobi-favorite-btn {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 4px;
+  right: 4px;
   z-index: 2;
   display: grid;
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 1px solid #e5e8df;
+  border: 0;
   border-radius: 50%;
-  background: rgb(255 255 255 / 92%);
+  background: transparent;
   color: #536052;
   cursor: pointer;
+  transition: color 0.15s;
+}
+.mobi-favorite-btn::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1px solid rgb(46 63 50 / 12%);
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 2px 8px rgb(24 31 23 / 10%);
   transition:
-    color 0.15s,
     border-color 0.15s,
     background 0.15s;
 }
+.mobi-favorite-btn svg {
+  position: relative;
+  z-index: 1;
+}
 .mobi-favorite-btn:hover {
-  border-color: #c5a059;
   color: #2e3f32;
 }
+.mobi-favorite-btn:hover::before {
+  border-color: #c5a059;
+}
 .mobi-favorite-btn.is-saved {
+  color: #a93b3b;
+}
+.mobi-favorite-btn.is-saved::before {
   border-color: #a93b3b;
   background: #fdf2f2;
-  color: #a93b3b;
 }
 .mobi-favorite-btn:focus-visible {
   outline: 2px solid #c5a059;
@@ -1481,7 +1513,7 @@
 
 /* Homepage quick CEP coverage bar */
 .mobi-home-cep-wrap {
-  padding-top: 12px;
+  padding-top: 8px;
 }
 .mobi-home-cep-form {
   display: flex;
@@ -1489,10 +1521,10 @@
   align-items: center;
   justify-content: center;
   gap: 8px 14px;
-  border: 1px solid #e2dfd5;
+  border: 1px solid #e6e1d6;
   border-radius: 10px;
-  background: #fbfaf6;
-  padding: 10px 14px;
+  background: #f8f6f0;
+  padding: 8px 16px;
 }
 .mobi-home-cep-label {
   display: inline-flex;
@@ -1603,11 +1635,16 @@
 
 /* Homepage budget strip */
 .mobi-budget-strip {
-  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 18px;
   padding-bottom: 4px;
 }
 .mobi-budget-head h2 {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: 17px;
   font-weight: 700;
   color: #2e3f32;
@@ -1724,7 +1761,8 @@
   aspect-ratio: 4 / 3;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: #f7f6f2;
+  border-bottom: 1px solid #ece9e0;
   padding: 8px;
 }
 .mobi-recent-photo img {
@@ -1763,6 +1801,18 @@
 }
 
 @media (max-width: 767px) {
+  .mobi-home-benefits {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 14px;
+    overflow: visible;
+    min-height: 0;
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+  .mobi-home-benefits > * {
+    min-height: 28px;
+  }
   .mobi-home-cep-form {
     flex-direction: column;
     align-items: stretch;
@@ -1775,14 +1825,23 @@
     width: auto;
     font-size: 16px;
   }
+  .mobi-budget-strip {
+    display: block;
+  }
+  .mobi-budget-head h2 {
+    margin: 0 0 10px;
+  }
   .mobi-budget-links {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    overflow: visible;
+    padding-bottom: 0;
   }
   .mobi-budget-links a {
-    flex-shrink: 0;
+    padding: 0 10px;
+    font-size: 12px;
+    text-align: center;
   }
   .mobi-how-grid {
     grid-template-columns: 1fr;

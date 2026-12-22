@@ -134,6 +134,8 @@ export function ProductDetailView({
   const [bundleOptionSkus, setBundleOptionSkus] = useState<Record<string, string>>({});
   const [bundleColorNames, setBundleColorNames] = useState<Record<string, string>>({});
   const [resolvedCep, setResolvedCep] = useState<CepCoverageResult | null>(null);
+  const [showMobileSticky, setShowMobileSticky] = useState(false);
+  const buyActionsRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swipedImage = useRef(false);
   const { data: fetchedProducts = [] } = useQuery({
@@ -260,6 +262,21 @@ export function ProductDetailView({
     setSelectedColor(null);
     setZoomOpen(false);
     setResolvedCep(null);
+    setShowMobileSticky(false);
+  }, [product.id]);
+
+  useEffect(() => {
+    const target = buyActionsRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        setShowMobileSticky(!entry.isIntersecting && entry.boundingClientRect.bottom < 120);
+      },
+      { threshold: 0 },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
   }, [product.id]);
 
   useEffect(() => {
@@ -702,7 +719,7 @@ export function ProductDetailView({
             </fieldset>
           )}
 
-          <div className="mobi-product-price-panel mt-2.5 rounded-xl border border-cacau/10 border-l-4 border-l-gold bg-white p-3.5 sm:p-4 lg:p-3">
+          <div className="mobi-product-price-panel mt-2.5 rounded-xl border border-[#e3dfd5] bg-white p-3.5 sm:p-4 lg:p-3">
             <ProductPriceDisplay
               oldPrice={displayOldPrice}
               price={currentPrice}
@@ -721,7 +738,7 @@ export function ProductDetailView({
             </p>
             {isVerifiedInStock && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#edf4e9] px-3 py-1 text-xs font-semibold text-deep-green">
-                Disponível para pedido · frete grátis na região atendida
+                Disponível para pedido
               </p>
             )}
             {isOutOfStock && (
@@ -734,8 +751,8 @@ export function ProductDetailView({
             )}
           </div>
 
-          <div className="mobi-product-actions mt-2.5 grid gap-2">
-            <div className="mobi-product-quantity-row flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div ref={buyActionsRef} className="mobi-product-actions mt-2.5 grid gap-2">
+            <div className="mobi-product-quantity-row flex flex-row items-end gap-2.5 sm:gap-3">
               <div className="shrink-0">
                 <span className="mb-1 block text-sm font-semibold text-cacau">Quantidade</span>
                 <div className="mobi-product-quantity-control" aria-label="Quantidade">
@@ -768,7 +785,7 @@ export function ProductDetailView({
                 </button>
               ) : (
                 <button type="button" onClick={addToCart} className="mobi-product-buy-now flex-1">
-                  Pedir para pagar na entrega
+                  Fazer pedido
                 </button>
               )}
             </div>
@@ -836,9 +853,9 @@ export function ProductDetailView({
               onClick={() =>
                 trackWhatsAppClick({ source: "pdp_delivery", productName: product.nome })
               }
-              className="mobi-product-delivery-link mt-3 inline-flex min-h-11 items-center justify-center rounded-md px-3 text-sm font-semibold"
+              className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-price-green underline decoration-price-green/40 underline-offset-4 hover:decoration-price-green lg:min-h-8"
             >
-              Consultar pelo WhatsApp
+              Dúvida sobre a entrega? Fale no WhatsApp
             </a>
           </section>
 
@@ -1226,7 +1243,11 @@ export function ProductDetailView({
         </div>
       </section>
 
-      <div className="mobi-product-sticky" aria-label="Compra rápida">
+      <div
+        className={`mobi-product-sticky${showMobileSticky ? " is-visible" : ""}`}
+        aria-label="Compra rápida"
+        aria-hidden={!showMobileSticky}
+      >
         <div className="min-w-0">
           <span className="block text-[11px] leading-tight text-text-light">
             {isOutOfStock ? "Status" : "À vista"}
@@ -1238,10 +1259,11 @@ export function ProductDetailView({
         <button
           type="button"
           disabled={isOutOfStock}
+          tabIndex={showMobileSticky ? 0 : -1}
           onClick={addToCart}
           className={`mobi-product-sticky-button${isOutOfStock ? " cursor-not-allowed opacity-60" : ""}`}
         >
-          {isOutOfStock ? "Indisponível" : "Pedir na entrega"}
+          {isOutOfStock ? "Indisponível" : "Fazer pedido"}
         </button>
       </div>
 
