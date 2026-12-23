@@ -11,6 +11,7 @@ import { HomepageSectionOrder } from "./HomepageSectionOrder";
 import { HomeProductSection } from "./HomeProductSection";
 
 import { MAX_INSTALLMENTS, categoryMatches, WHATSAPP_URL } from "../lib/constants";
+import { REGIONAL_STORE_PAGES } from "../lib/regional-pages";
 import {
   defaultHomeSections,
   type HomeConfiguration,
@@ -58,11 +59,11 @@ export function HomepageContent({
               <div className="mobi-home-benefits mobi-wrap" aria-label="Como comprar na Mobi">
                 <span>
                   <Truck size={16} />
-                  Frete grátis na região
+                  Frete grátis: Nova Iguaçu e região
                 </span>
                 <span>
                   <ShieldCheck size={16} />
-                  Pague na entrega
+                  Pague só na entrega (R$ 0 agora)
                 </span>
                 <span>
                   <CreditCard size={16} />
@@ -153,8 +154,17 @@ export function HomepageContent({
                       to="/moveis-nova-iguacu"
                       className="inline-flex min-h-11 items-center underline underline-offset-4"
                     >
-                      Móveis em Nova Iguaçu
+                      Nova Iguaçu
                     </Link>
+                    {REGIONAL_STORE_PAGES.map((item) => (
+                      <Link
+                        key={item.slug}
+                        to={item.path}
+                        className="inline-flex min-h-11 items-center underline underline-offset-4"
+                      >
+                        {item.slug === "moveis-zona-oeste-rj" ? "Zona Oeste RJ" : item.cityName}
+                      </Link>
+                    ))}
                     <Link
                       to="/moveis-pagamento-na-entrega"
                       className="inline-flex min-h-11 items-center underline underline-offset-4"

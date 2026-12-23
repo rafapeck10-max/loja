@@ -6,6 +6,7 @@ import {
   getCatalogMaterials,
 } from "./catalog-search.ts";
 import { parseProductPublicCopy, publicDescription } from "./product-copy.ts";
+import { FREE_SHIPPING_CEP_RANGES } from "./delivery-coverage.ts";
 import { SITE_URL, SOCIAL_IMAGE_URL } from "./site-metadata.ts";
 
 const categoryCopy: Record<string, string> = {
@@ -300,7 +301,20 @@ export function productSeo(product: SeoProduct) {
     copy = copy.slice(name.length).replace(/^[\s.,:;–—-]+/, "");
   }
   if (facts.length < 135 && copy) details.push(copy);
-  const description = excerpt(details.join(". ").replace(/\.{2,}/g, "."), 160);
+  const baseDescription = excerpt(details.join(". ").replace(/\.{2,}/g, "."), 160);
+  const descriptionSuffixes = [
+    " Frete grátis em Nova Iguaçu e região; pague na entrega.",
+    " Frete grátis em Nova Iguaçu; pague na entrega.",
+    " Pague na entrega em Nova Iguaçu.",
+  ];
+  let description = baseDescription;
+  if (baseDescription && !baseDescription.endsWith("…")) {
+    const terminated = /[.!?]$/.test(baseDescription) ? baseDescription : `${baseDescription}.`;
+    const fittedSuffix = descriptionSuffixes.find(
+      (suffix) => terminated.length + suffix.length <= 160,
+    );
+    if (fittedSuffix) description = `${terminated}${fittedSuffix}`;
+  }
   const url = `${SITE_URL}/produto/${encodeURIComponent(product.slug)}`;
   const prices = product.variacoes_preco
     .map((v) => v.sale_price)
@@ -331,6 +345,39 @@ export function productSeo(product: SeoProduct) {
     merchantReturnDays: 7,
     returnMethod: "https://schema.org/ReturnByMail",
   };
+  const shippingDetails = {
+    "@type": "OfferShippingDetails",
+    shippingRate: {
+      "@type": "MonetaryAmount",
+      value: 0,
+      currency: "BRL",
+    },
+    shippingDestination: FREE_SHIPPING_CEP_RANGES.map((range) => ({
+      "@type": "DefinedRegion",
+      addressCountry: "BR",
+      addressRegion: "RJ",
+      postalCodeRange: {
+        "@type": "PostalCodeRangeSpecification",
+        postalCodeBegin: `${String(range.start).padStart(5, "0")}-000`,
+        postalCodeEnd: `${String(range.end).padStart(5, "0")}-999`,
+      },
+    })),
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      handlingTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 1,
+        unitCode: "DAY",
+      },
+      transitTime: {
+        "@type": "QuantitativeValue",
+        minValue: 1,
+        maxValue: 7,
+        unitCode: "DAY",
+      },
+    },
+  };
   const schemaAvailability =
     product.status_estoque === "disponivel"
       ? "https://schema.org/InStock"
@@ -343,6 +390,7 @@ export function productSeo(product: SeoProduct) {
     itemCondition: "https://schema.org/NewCondition",
     seller: { "@id": `${SITE_URL}/#organization` },
     hasMerchantReturnPolicy: merchantReturnPolicy,
+    shippingDetails,
     ...(schemaAvailability ? { availability: schemaAvailability } : {}),
     ...(prices.length > 1
       ? {
@@ -357,8 +405,13 @@ export function productSeo(product: SeoProduct) {
     cm
       ? { "@type": "QuantitativeValue", value: Number(cm.toFixed(1)), unitCode: "CMT" }
       : undefined;
+  const localTitle = `${name} em Nova Iguaçu | Mobi`;
+  const title =
+    !name.toLocaleLowerCase("pt-BR").includes("nova iguaçu") && localTitle.length <= 68
+      ? localTitle
+      : `${name} | Mobi`;
   return {
-    title: `${name} | Mobi`,
+    title,
     description,
     url,
     image: primaryImage ?? product.imagem_url,
@@ -367,7 +420,7 @@ export function productSeo(product: SeoProduct) {
       "@type": "Product",
       "@id": `${url}#product`,
       name,
-      description,
+      description: baseDescription,
       url,
       image,
       brand: { "@type": "Brand", name: "Mobi" },

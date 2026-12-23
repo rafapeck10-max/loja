@@ -3,6 +3,7 @@ import {
   getCatalogColors,
   getCatalogMaterials,
 } from "./catalog-search.ts";
+import { CATEGORIES, categoryMatches } from "./constants.ts";
 import { parseProductPublicCopy, publicDescription } from "./product-copy.ts";
 import { normalizeHttpUrl, structuredSku } from "./seo.ts";
 import { SITE_URL } from "./site-metadata.ts";
@@ -40,7 +41,62 @@ const FEED_HEADERS = [
   "product_type",
   "color",
   "material",
+  "google_product_category",
+  "custom_label_0",
+  "custom_label_1",
 ] as const;
+
+const GOOGLE_PRODUCT_CATEGORY_RULES: ReadonlyArray<readonly [string, string]> = [
+  ["sofas", "Furniture > Sofas"],
+  ["poltronas", "Furniture > Chairs"],
+  ["paineis", "Furniture > Entertainment Centers & TV Stands"],
+  ["roupeiros", "Furniture > Cabinets & Storage > Armoires & Wardrobes"],
+  ["comodas", "Furniture > Cabinets & Storage > Dressers"],
+  ["penteadeiras", "Furniture > Cabinets & Storage > Vanities"],
+  ["mesas-de-cabeceira", "Furniture > Tables > Nightstands"],
+  ["livreiros-multiusos", "Furniture > Shelving"],
+  ["travesseiros-enxoval", "Home & Garden > Linens & Bedding > Bedding > Pillows"],
+  ["camas-casal", "Furniture > Beds & Accessories > Beds & Bed Frames"],
+  ["camas-solteiro", "Furniture > Beds & Accessories > Beds & Bed Frames"],
+  ["camas-com-bau", "Furniture > Beds & Accessories > Beds & Bed Frames"],
+  ["beliches", "Furniture > Beds & Accessories > Beds & Bed Frames"],
+  ["bicamas", "Furniture > Beds & Accessories > Beds & Bed Frames"],
+  ["cama-box", "Furniture > Beds & Accessories > Beds & Bed Frames"],
+  ["colchoes", "Furniture > Beds & Accessories"],
+  ["bases", "Furniture > Beds & Accessories"],
+  ["colchoes-caixas", "Furniture > Beds & Accessories"],
+  ["cabeceiras", "Furniture > Beds & Accessories"],
+  ["colchoes-e-bases", "Furniture > Beds & Accessories"],
+  ["banquetas", "Furniture > Chairs > Table & Bar Stools"],
+  ["cadeiras", "Furniture > Chairs"],
+  ["mesas-de-jantar", "Furniture > Tables"],
+  ["conjuntos-mesa-cadeiras", "Furniture > Tables"],
+  ["mesas-laterais", "Furniture > Tables > Accent Tables"],
+  ["cozinha", "Furniture > Cabinets & Storage"],
+  ["aparadores", "Furniture > Cabinets & Storage"],
+  ["cristaleiras", "Furniture > Cabinets & Storage"],
+  ["modulados-quarto", "Furniture > Cabinets & Storage"],
+  ["decoracao", "Home & Garden > Decor"],
+];
+
+export function googleProductCategoryFor(categoria: string): string {
+  const matched = GOOGLE_PRODUCT_CATEGORY_RULES.find(([slug]) => categoryMatches(categoria, slug));
+  return matched ? matched[1] : "Furniture";
+}
+
+function priceBandCustomLabel(price: number): string {
+  if (price < 500) return "ate-500";
+  if (price < 1000) return "500-1000";
+  if (price < 2000) return "1000-2000";
+  return "acima-2000";
+}
+
+function topLevelCategoryLabel(categoria: string): string {
+  const matched = CATEGORIES.find(
+    (cat) => cat.slug !== "sala-de-estar" && categoryMatches(categoria, cat.slug),
+  );
+  return matched ? matched.slug : "moveis";
+}
 
 function sanitizeTsvCell(value: string, maxLength?: number): string {
   const normalized = value
@@ -143,6 +199,9 @@ export function buildMerchantFeedTsv(products: ReadonlyArray<MerchantFeedProduct
         sanitizeTsvCell(product.categoria, 150),
         sanitizeTsvCell(colors.slice(0, 3).join("/"), 100),
         sanitizeTsvCell(materials.slice(0, 3).join("/"), 200),
+        googleProductCategoryFor(product.categoria),
+        priceBandCustomLabel(effectivePrice),
+        topLevelCategoryLabel(product.categoria),
       ].join("\t"),
     );
   }

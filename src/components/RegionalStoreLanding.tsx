@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { CepCoverageChecker } from "@/components/CepCoverageChecker";
+import { RegionalFeaturedProducts } from "@/components/RegionalFeaturedProducts";
 import { MAX_INSTALLMENTS, WHATSAPP_DISPLAY, WHATSAPP_URL } from "@/lib/constants";
 import { trackWhatsAppClick } from "@/lib/analytics";
+import type { HomepageProducts } from "@/lib/products.functions";
 import { REGIONAL_STORE_PAGES, type RegionalStorePage } from "@/lib/regional-pages";
 
 const DEPARTMENTS = [
@@ -37,7 +39,13 @@ const DEPARTMENTS = [
   },
 ] as const;
 
-export function RegionalStoreLanding({ page }: { page: RegionalStorePage }) {
+export function RegionalStoreLanding({
+  page,
+  initialHomepage,
+}: {
+  page: RegionalStorePage;
+  initialHomepage?: HomepageProducts;
+}) {
   const otherRegions = REGIONAL_STORE_PAGES.filter((item) => item.slug !== page.slug);
 
   return (
@@ -80,6 +88,8 @@ export function RegionalStoreLanding({ page }: { page: RegionalStorePage }) {
           Entenda o pagamento na entrega
         </Link>
       </div>
+
+      <RegionalFeaturedProducts cityName={page.cityName} initialHomepage={initialHomepage} />
 
       <section className="mt-9" aria-labelledby="local-categories">
         <h2 id="local-categories" className="text-2xl text-deep-green">

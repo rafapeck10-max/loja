@@ -1574,6 +1574,37 @@
   opacity: 0.65;
   cursor: not-allowed;
 }
+.mobi-home-cep-cities {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding-top: 2px;
+}
+.mobi-home-cep-city-chip {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid #dcd5c7;
+  border-radius: 999px;
+  background: #fff;
+  color: #2e3f32;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.mobi-home-cep-city-chip:hover {
+  border-color: #2e3f32;
+  background: #f1ece2;
+}
+.mobi-home-cep-city-chip:focus-visible {
+  outline: 2px solid #c5a059;
+  outline-offset: 2px;
+}
 .mobi-home-cep-error {
   width: 100%;
   margin: 0;

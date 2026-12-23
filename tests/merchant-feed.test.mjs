@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildMerchantFeedTsv } from "../src/lib/merchant-feed.ts";
+import { buildMerchantFeedTsv, googleProductCategoryFor } from "../src/lib/merchant-feed.ts";
 import { findPublicHelpPage, PUBLIC_HELP_PAGES } from "../src/lib/public-help-pages.ts";
 import { productSeo } from "../src/lib/seo.ts";
 
@@ -44,6 +44,7 @@ test("buildMerchantFeedTsv includes confirmed stocks, syncs prices, and skips un
   assert.equal(lines.length, 3);
   const headers = lines[0].split("\t");
   const idx = (col) => headers.indexOf(col);
+  assert.equal(idx("shipping"), -1);
 
   const row1 = lines[1].split("\t");
   assert.equal(row1[idx("id")], sampleBase.id);
@@ -54,6 +55,9 @@ test("buildMerchantFeedTsv includes confirmed stocks, syncs prices, and skips un
   assert.equal(row1[idx("brand")], "Mobi");
   assert.equal(row1[idx("mpn")], "9750");
   assert.equal(row1[idx("additional_image_link")], "https://example.com/roma-2.jpg");
+  assert.equal(row1[idx("google_product_category")], "Furniture > Sofas");
+  assert.equal(row1[idx("custom_label_0")], "1000-2000");
+  assert.equal(row1[idx("custom_label_1")], "sofas");
   assert.doesNotMatch(row1[idx("description")], /Fornecedor|Custo|900/);
 
   const encodedTsv = buildMerchantFeedTsv([
@@ -76,6 +80,26 @@ test("buildMerchantFeedTsv includes confirmed stocks, syncs prices, and skips un
   assert.equal(row2[idx("identifier_exists")], "no");
   assert.equal(row2[idx("brand")], "");
   assert.equal(row2[idx("mpn")], "");
+});
+
+test("googleProductCategoryFor maps Mobi categories to official Google taxonomy paths", () => {
+  assert.equal(googleProductCategoryFor("Sofás"), "Furniture > Sofas");
+  assert.equal(
+    googleProductCategoryFor("Painéis para TVs"),
+    "Furniture > Entertainment Centers & TV Stands",
+  );
+  assert.equal(
+    googleProductCategoryFor("Roupeiros"),
+    "Furniture > Cabinets & Storage > Armoires & Wardrobes",
+  );
+  assert.equal(
+    googleProductCategoryFor("Camas Casal"),
+    "Furniture > Beds & Accessories > Beds & Bed Frames",
+  );
+  assert.equal(googleProductCategoryFor("Colchões"), "Furniture > Beds & Accessories");
+  assert.equal(googleProductCategoryFor("Cozinhas Completas"), "Furniture > Cabinets & Storage");
+  assert.equal(googleProductCategoryFor("Mesas Laterais"), "Furniture > Tables > Accent Tables");
+  assert.equal(googleProductCategoryFor("Categoria Desconhecida"), "Furniture");
 });
 
 test("productSeo syncs Schema.org availability only for verified stock states", () => {

@@ -4,6 +4,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import {
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -659,7 +660,7 @@ export function ProductDetailView({
             ) : (
               <>
                 <ShieldCheck size={17} className="shrink-0 text-price-green" aria-hidden="true" />
-                <span>Pague somente na entrega · Frete grátis na região</span>
+                <span>Frete grátis em Nova Iguaçu e região · Pague só na entrega (R$ 0 agora)</span>
               </>
             )}
           </div>
@@ -863,6 +864,40 @@ export function ProductDetailView({
               Dúvida sobre a entrega? Fale no WhatsApp
             </a>
           </section>
+
+          <details className="mobi-pdp-first-visit group mt-3 rounded-xl border border-cacau/12 bg-[#faf8f3] px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-deep-green [&::-webkit-details-marker]:hidden">
+              <span>Primeira compra na Mobi? Veja como funciona em 3 passos</span>
+              <ChevronDown
+                size={16}
+                className="shrink-0 text-price-green transition-transform duration-150 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-text-light">
+              <li>
+                <strong className="font-semibold text-deep-green">
+                  Peça sem pagar nada agora:
+                </strong>{" "}
+                clique em &ldquo;Fazer pedido&rdquo;, informe seu endereço e escolha como prefere
+                pagar na entrega.
+              </li>
+              <li>
+                <strong className="font-semibold text-deep-green">
+                  Confirmamos pelo WhatsApp:
+                </strong>{" "}
+                nossa equipe valida a disponibilidade e combina a data da entrega com você.
+              </li>
+              <li>
+                <strong className="font-semibold text-deep-green">
+                  Receba grátis e pague ao receber:
+                </strong>{" "}
+                frete grátis em até 7 dias úteis em Nova Iguaçu e região atendida (exceto Belford
+                Roxo e ruas com restrição de acesso), com Pix com desconto, dinheiro ou cartão em
+                até {MAX_INSTALLMENTS}x.
+              </li>
+            </ol>
+          </details>
 
           {(keyFacts.length > 0 || !cleanedMedidas) && (
             <section
