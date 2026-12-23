@@ -44,7 +44,7 @@ jobs:
           cache: "npm"
 
       - name: Instalar dependências do projeto
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Instalar Playwright (apenas quando necessário)
         if: inputs.supplier != 'alpoim'
