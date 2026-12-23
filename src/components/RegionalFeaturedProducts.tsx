@@ -70,7 +70,7 @@ export function RegionalFeaturedProducts({
           Ver catálogo completo
         </Link>
       </div>
-      <div className="mobi-grid mobi-home-product-grid mt-4">
+      <div className="mobi-grid mobi-home-product-grid mobi-regional-product-grid mt-4">
         {featured.map((produto) => (
           <ProductCard key={produto.id} produto={produto} />
         ))}

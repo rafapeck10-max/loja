@@ -1246,6 +1246,14 @@
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   align-items: stretch;
 }
+.store-shell .mobi-regional-product-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .store-shell .mobi-regional-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .store-shell .mobi-home-product-grid .mobi-product h3 {
   font-size: 16px;
 }
@@ -1816,6 +1824,47 @@
   color: #5a6357;
 }
 
+/* Homepage visible FAQ matching FAQPage JSON-LD */
+.mobi-home-faq {
+  padding-top: 26px;
+}
+.mobi-home-faq-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.mobi-home-faq-item {
+  border: 1px solid #e5e8df;
+  border-radius: 10px;
+  background: #faf8f3;
+  padding: 14px 16px;
+}
+.mobi-home-faq-item[open] {
+  background: #fff;
+  border-color: #d6cebc;
+}
+.mobi-home-faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #2e3f32;
+}
+.mobi-home-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.mobi-home-faq-item p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #5a6357;
+}
+
 /* Recently viewed strip */
 .mobi-recent-grid {
   display: grid;
@@ -1933,6 +1982,10 @@
     text-align: center;
   }
   .mobi-how-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .mobi-home-faq-grid {
     grid-template-columns: 1fr;
     gap: 10px;
   }

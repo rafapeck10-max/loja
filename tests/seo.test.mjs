@@ -8,6 +8,7 @@ import {
   productSeo,
 } from "../src/lib/seo.ts";
 import { CATEGORIES, SUBCATEGORIES } from "../src/lib/constants.ts";
+import { HOMEPAGE_FAQS } from "../src/lib/homepage-faqs.ts";
 import { buildSitemap, collectSitemapProducts } from "../src/lib/sitemap.ts";
 
 const product = {
@@ -190,4 +191,13 @@ test("sitemap emits Google Image entries for HTTPS images and core public routes
   assert.match(xml, /<image:loc>https:\/\/example\.com\/roma%20NOVO%20\.jpg<\/image:loc>/);
   assert.match(xml, /https:\/\/www\.mobimb\.com\.br\/moveis-pagamento-na-entrega</);
   assert.match(xml, /https:\/\/www\.mobimb\.com\.br\/ajuda</);
+});
+
+test("HOMEPAGE_FAQS follows Mobi online-only, Belford Roxo exclusion, and no sem juros rules", () => {
+  assert.equal(HOMEPAGE_FAQS.length, 4);
+  const text = HOMEPAGE_FAQS.map((faq) => `${faq.question} ${faq.answer}`).join(" ");
+  assert.match(text, /Nova Iguaçu/);
+  assert.match(text, /Belford Roxo/);
+  assert.doesNotMatch(text, /sem juros/i);
+  assert.doesNotMatch(text, /26041-?250/);
 });

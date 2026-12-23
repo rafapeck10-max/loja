@@ -122,6 +122,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             },
             priceRange: "$$",
             paymentAccepted: "Pix, Dinheiro, Cartão de Crédito",
+            sameAs: [
+              "https://www.instagram.com/lojamobimb/",
+              "https://www.facebook.com/profile.php?id=61592444327378",
+            ],
             areaServed: [
               {
                 "@type": "GeoCircle",

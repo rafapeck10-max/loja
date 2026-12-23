@@ -4,6 +4,7 @@ import { HomepageCategories } from "./HomepageCategories";
 import { HomeCepBar } from "./HomeCepBar";
 import { HomeBudgetStrip } from "./HomeBudgetStrip";
 import { HomeHowItWorks } from "./HomeHowItWorks";
+import { HomeFaqSection } from "./HomeFaqSection";
 import { RecentlyViewedSection } from "./RecentlyViewedSection";
 import { CreditCard, Truck, MessageCircle, ShieldCheck } from "lucide-react";
 import { ImageWithFallback } from "./ImageWithFallback";
@@ -141,6 +142,7 @@ export function HomepageContent({
             <>
               <RecentlyViewedSection />
               <HomeHowItWorks />
+              <HomeFaqSection />
               <section className="mobi-catalog-invite mobi-wrap">
                 <div>
                   <h2>Móveis em Nova Iguaçu com pagamento na entrega e frete grátis.</h2>

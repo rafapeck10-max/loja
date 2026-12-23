@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, MapPin, XCircle } from "lucide-react";
 import { WHATSAPP_URL } from "@/lib/constants";
-import { trackCheckCep, trackWhatsAppClick } from "@/lib/analytics";
+import { trackCheckCep, trackSelectDeliveryCity, trackWhatsAppClick } from "@/lib/analytics";
 import {
   formatCep,
   lookupCepWithCoverage,
@@ -222,6 +222,7 @@ export function HomeCepBar() {
                   setSelectedCity(city);
                   setResult(null);
                   setEditing(false);
+                  trackSelectDeliveryCity(city.label);
                 }}
               >
                 {city.label}
