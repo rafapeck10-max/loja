@@ -1,7 +1,12 @@
 import { parseSrMoveisRecords } from "../../../src/lib/stock-sync-engine.ts";
 
 const SR_LOGIN_URL = "https://srmoveisatacadao.com.br/novomilenio26/#/login";
-const MAX_NAV_CLICKS = 35;
+const SR_CATALOG_ENDPOINTS = [
+  "https://srmoveisatacadao.com.br/apinovo/DataProdutos/GetAllProduto/?autonumeroEmpresa=1",
+  "https://srmoveisatacadao.com.br/apinovo/dataprodutos/GetPesquisaTodosItens?pesquisa=&autonumeroEmpresa=1",
+  "https://srmoveisatacadao.com.br/apinovo/dataprodutos/GetProduto?soComFotos=false&autonumeroEmpresa=1",
+];
+const MAX_NAV_CLICKS = 20;
 const MAX_CRAWL_MS = 90_000;
 
 async function hasCaptcha(page) {
@@ -19,7 +24,9 @@ async function scrapeDomCards(page) {
     const out = [];
     const imgs = [...document.querySelectorAll('img[src*="/imagem/"]')];
     for (const img of imgs) {
-      const card = img.closest("article, li, [class*='card'], [class*='product'], [class*='item'], div") || img.parentElement;
+      const card =
+        img.closest("article, li, [class*='card'], [class*='product'], [class*='item'], div") ||
+        img.parentElement;
       const text = (card?.innerText || "").replace(/\s+/g, " ").trim();
       const firstLine = text.split(/\n/)[0]?.trim() || img.getAttribute("alt")?.trim() || "";
       if (!firstLine || firstLine.length < 3) continue;
@@ -61,6 +68,8 @@ export async function crawlSrMoveis() {
   const browser = await playwright.chromium.launch({ headless: true });
   const jsonPayloads = [];
   const domCards = [];
+  let capturedAuthHeader = "";
+  let capturedEmpresaCnpj = "";
 
   try {
     const context = await browser.newContext({
@@ -69,11 +78,29 @@ export async function crawlSrMoveis() {
     });
     const page = await context.newPage();
 
+    // Capture auth headers in memory only (NEVER print or log values!)
+    page.on("request", (req) => {
+      try {
+        if (!req.url().includes("/apinovo/")) return;
+        const headers = req.headers();
+        if (headers.authorization && headers.authorization.toLowerCase().startsWith("bearer ")) {
+          capturedAuthHeader = headers.authorization;
+        }
+        if (headers.empresa_cnpj) {
+          capturedEmpresaCnpj = headers.empresa_cnpj;
+        }
+      } catch {
+        // Ignore header inspection errors
+      }
+    });
+
     // Capture catalog JSON payloads without touching auth/login traffic or logging credentials
     page.on("response", async (response) => {
       try {
         const url = response.url();
-        if (/\/(?:login|auth|token|signin|logout)\b/i.test(url)) return;
+        if (/\/(?:login|auth|token|signin|logout|GetClienteSenha|GetFuncionarioSenha)\b/i.test(url)) {
+          return;
+        }
         const contentType = response.headers()["content-type"] || "";
         if (!contentType.includes("json")) return;
         if (!response.ok()) return;
@@ -126,63 +153,114 @@ export async function crawlSrMoveis() {
       };
     }
 
-    const crawlDeadline = Date.now() + MAX_CRAWL_MS;
+    // Wait for initial post-login requests so Bearer token + Empresa_CNPJ headers are captured
     await page.waitForTimeout(2500);
 
-    // Scroll to load initial gallery
-    for (let i = 0; i < 6 && Date.now() < crawlDeadline; i++) {
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await page.waitForTimeout(600);
-    }
-    domCards.push(...(await scrapeDomCards(page)));
+    let apiFetchedArrays = 0;
+    let apiFetchedRows = 0;
+    const apiStatuses = [];
 
-    // Walk visible category tabs / pagination buttons cleanly (capped at 35 clicks / 90s)
-    const clickedLabels = new Set();
-    let clicks = 0;
-    while (clicks < MAX_NAV_CLICKS && Date.now() < crawlDeadline) {
-      const nextTarget = await page.evaluate((seen) => {
-        const seenSet = new Set(seen);
-        const candidates = [...document.querySelectorAll("button, a")].filter((el) => {
-          const text = (el.textContent || "").replace(/\s+/g, " ").trim();
-          if (!text || text.length > 40) return false;
-          if (/sair|logout|entrar|whatsapp|voltar|fechar|cancelar/i.test(text)) return false;
-          const rect = el.getBoundingClientRect();
-          if (rect.width === 0 || rect.height === 0) return false;
-          if (el.hasAttribute("disabled")) return false;
-          return !seenSet.has(text);
-        });
-        const nextBtn = candidates.find((el) =>
-          /^(pr[óo]xim[ao]|>|»|carregar mais|ver mais)$/i.test(
-            (el.textContent || "").replace(/\s+/g, " ").trim(),
-          ),
-        );
-        if (nextBtn) {
-          return (nextBtn.textContent || "").replace(/\s+/g, " ").trim();
+    const apiResult = await page.evaluate(
+      async ({ endpoints, authHeader, empresaCnpj }) => {
+        const headers = { accept: "application/json, text/plain, */*" };
+        if (authHeader) headers.Authorization = authHeader;
+        if (empresaCnpj) headers.Empresa_CNPJ = empresaCnpj;
+
+        const fetched = [];
+        const statuses = [];
+        for (const url of endpoints) {
+          try {
+            const res = await fetch(url, { headers });
+            const shortPath = new URL(url).pathname;
+            if (!res.ok) {
+              statuses.push(`${shortPath}:${res.status}`);
+              continue;
+            }
+            const data = await res.json();
+            const len = Array.isArray(data) ? data.length : 0;
+            statuses.push(`${shortPath}:${res.status}(${len})`);
+            if (Array.isArray(data) && data.length > 0) {
+              fetched.push(data);
+              if (data.length >= 100) break;
+            }
+          } catch (err) {
+            statuses.push(`${new URL(url).pathname}:err`);
+          }
         }
-        return null;
-      }, [...clickedLabels]);
+        return { fetched, statuses };
+      },
+      {
+        endpoints: SR_CATALOG_ENDPOINTS,
+        authHeader: capturedAuthHeader,
+        empresaCnpj: capturedEmpresaCnpj,
+      },
+    );
 
-      if (!nextTarget) break;
-      clickedLabels.add(nextTarget);
-      clicks++;
-      await page
-        .locator("button, a")
-        .filter({ hasText: nextTarget })
-        .first()
-        .click({ timeout: 4000 })
-        .catch(() => {});
-      await page.waitForTimeout(1500);
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await page.waitForTimeout(500);
+    apiStatuses.push(...(apiResult.statuses || []));
+    for (const arr of apiResult.fetched || []) {
+      apiFetchedArrays++;
+      apiFetchedRows += arr.length;
+      jsonPayloads.push(arr);
+    }
+
+    // DOM fallback only if direct authenticated API calls returned fewer than 100 rows
+    let clicks = 0;
+    if (apiFetchedRows < 100) {
+      const crawlDeadline = Date.now() + MAX_CRAWL_MS;
+      for (let i = 0; i < 6 && Date.now() < crawlDeadline; i++) {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.waitForTimeout(600);
+      }
       domCards.push(...(await scrapeDomCards(page)));
+
+      const clickedLabels = new Set();
+      while (clicks < MAX_NAV_CLICKS && Date.now() < crawlDeadline) {
+        const nextTarget = await page.evaluate((seen) => {
+          const seenSet = new Set(seen);
+          const candidates = [...document.querySelectorAll("button, a")].filter((el) => {
+            const text = (el.textContent || "").replace(/\s+/g, " ").trim();
+            if (!text || text.length > 40) return false;
+            if (/sair|logout|entrar|whatsapp|voltar|fechar|cancelar/i.test(text)) return false;
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return false;
+            if (el.hasAttribute("disabled")) return false;
+            return !seenSet.has(text);
+          });
+          const nextBtn = candidates.find((el) =>
+            /^(pr[óo]xim[ao]|>|»|carregar mais|ver mais)$/i.test(
+              (el.textContent || "").replace(/\s+/g, " ").trim(),
+            ),
+          );
+          return nextBtn ? (nextBtn.textContent || "").replace(/\s+/g, " ").trim() : null;
+        }, [...clickedLabels]);
+
+        if (!nextTarget) break;
+        clickedLabels.add(nextTarget);
+        clicks++;
+        await page
+          .locator("button, a")
+          .filter({ hasText: nextTarget })
+          .first()
+          .click({ timeout: 4000 })
+          .catch(() => {});
+        await page.waitForTimeout(1200);
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.waitForTimeout(500);
+        domCards.push(...(await scrapeDomCards(page)));
+      }
     }
 
     const items = parseSrMoveisRecords([...jsonPayloads, domCards]);
+    console.log(
+      `[sr-moveis] auth=${Boolean(capturedAuthHeader)} cnpj=${Boolean(capturedEmpresaCnpj)} api=${apiStatuses.join(",")} fetchedArrays=${apiFetchedArrays} fetchedRows=${apiFetchedRows} jsonPayloads=${jsonPayloads.length} domCards=${domCards.length} items=${items.length}`,
+    );
+
     await context.close().catch(() => {});
     return {
       items,
       meta: {
         jsonPayloadsCaptured: jsonPayloads.length,
+        apiFetchedRows,
         domCardsCaptured: domCards.length,
         navClicks: clicks,
       },

@@ -218,6 +218,22 @@ function buildMarkdownSummary(reports, dryRun) {
       lines.push(`- **${r.label}:** ${r.note}`);
     }
   }
+  const withSamples = reports.filter((r) => r.plan && !r.plan.aborted && r.plan.updates.length > 0);
+  if (withSamples.length) {
+    lines.push("", "### Amostras de alterações");
+    for (const r of withSamples) {
+      const esgotados = r.plan.updates.filter((u) => u.nextStatus === "esgotado").slice(0, 5);
+      const revisar = r.plan.updates.filter((u) => u.nextStatus === "revisar").slice(0, 5);
+      if (esgotados.length) {
+        lines.push(`- **${r.label} → Esgotado (${r.plan.counts.toEsgotado} total):**`);
+        for (const u of esgotados) lines.push(`  - ${u.nome} — ${u.reason}`);
+      }
+      if (revisar.length) {
+        lines.push(`- **${r.label} → Revisar (${r.plan.counts.toRevisar} total):**`);
+        for (const u of revisar) lines.push(`  - ${u.nome} — ${u.reason}`);
+      }
+    }
+  }
   return lines.join("\n") + "\n";
 }
 
