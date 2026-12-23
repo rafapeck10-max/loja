@@ -1,22 +1,31 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Bot,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   ExternalLink,
   FileUp,
   Link2,
   ListChecks,
+  Play,
   RefreshCw,
   Search,
+  Settings2,
   Square,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   applyProductStockChanges,
   checkSupplierProductUrls,
+  getStockSyncWorkflowStatus,
+  syncAlpoimCatalogNow,
   syncScrapedStockToProducts,
+  triggerStockSyncWorkflow,
+  type AlpoimSyncNowResult,
   type ProdutoAdmin,
+  type StockSyncWorkflowStatus,
 } from "@/lib/admin.functions";
 import { ProductIdentity } from "@/components/admin/ProductThumbnail";
 import {
@@ -115,6 +124,82 @@ export function StockMonitorPanel({
   const [batchResult, setBatchResult] = useState<StockListReconciliation | null>(null);
   const [selectedBatchIds, setSelectedBatchIds] = useState<Record<string, boolean>>({});
   const [applyingBatchChanges, setApplyingBatchChanges] = useState(false);
+
+  // Automated robot state
+  const [workflowStatus, setWorkflowStatus] = useState<StockSyncWorkflowStatus | null>(null);
+  const [loadingWorkflowStatus, setLoadingWorkflowStatus] = useState(false);
+  const [syncingAlpoimNow, setSyncingAlpoimNow] = useState(false);
+  const [alpoimSyncResult, setAlpoimSyncResult] = useState<AlpoimSyncNowResult | null>(null);
+  const [dispatchingRobot, setDispatchingRobot] = useState(false);
+
+  const loadWorkflowStatus = useCallback(async () => {
+    setLoadingWorkflowStatus(true);
+    try {
+      const status = await getStockSyncWorkflowStatus({ data: { password } });
+      setWorkflowStatus(status);
+    } catch {
+      // Keep UI usable even if status lookup fails
+    } finally {
+      setLoadingWorkflowStatus(false);
+    }
+  }, [password]);
+
+  useEffect(() => {
+    if (!demonstration) {
+      void loadWorkflowStatus();
+    }
+  }, [demonstration, loadWorkflowStatus]);
+
+  const handleSyncAlpoimNow = async () => {
+    setSyncingAlpoimNow(true);
+    setAlpoimSyncResult(null);
+    try {
+      const result = await syncAlpoimCatalogNow({ data: { password } });
+      setAlpoimSyncResult(result);
+      if (result.aborted) {
+        toast.error(result.abortReason || "Trava de segurança acionada.");
+      } else {
+        await onUpdated();
+        toast.success(
+          `Alpoim sincronizada: ${result.appliedCount} produto(s) atualizado(s) de ${result.crawledCount} lidos.`,
+        );
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao sincronizar Alpoim agora.");
+    } finally {
+      setSyncingAlpoimNow(false);
+    }
+  };
+
+  const handleTriggerFullRobot = async () => {
+    const fallbackUrl =
+      workflowStatus?.workflowUrl ??
+      "https://github.com/rafapeck10-max/loja/actions/workflows/stock-sync.yml";
+    if (!workflowStatus?.canDispatch) {
+      window.open(fallbackUrl, "_blank", "noopener,noreferrer");
+      toast.info('Clique em "Run workflow" no GitHub para rodar as 3 distribuidoras.');
+      return;
+    }
+    setDispatchingRobot(true);
+    try {
+      const result = await triggerStockSyncWorkflow({
+        data: { password, supplier: "all", dryRun: false },
+      });
+      if (result.needsToken) {
+        window.open(result.workflowUrl, "_blank", "noopener,noreferrer");
+        toast.info('Clique em "Run workflow" no GitHub para rodar as 3 distribuidoras.');
+      } else if (result.triggered) {
+        toast.success("Robô disparado! Acompanhe o progresso no GitHub Actions.");
+        setTimeout(() => {
+          void loadWorkflowStatus();
+        }, 4000);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao disparar o robô completo.");
+    } finally {
+      setDispatchingRobot(false);
+    }
+  };
 
   const productById = useMemo(
     () => new Map(products.map((product) => [product.id, product])),
@@ -410,6 +495,187 @@ export function StockMonitorPanel({
 
   return (
     <div className="space-y-5">
+      <section className="rounded-xl border border-deep-green/25 bg-[#f4f7f4] p-4 sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-deep-green">
+                <Bot size={20} aria-hidden="true" />
+                Robô Automático de Estoque
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded-full border border-deep-green/20 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-deep-green">
+                <Clock size={12} aria-hidden="true" />
+                Todo dia às 06:00
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-deep-green/80">
+              Varre as 3 distribuidoras com trava de segurança: marca <strong>Esgotado</strong>{" "}
+              direto quando o produto sai de estoque, confirma <strong>Disponível</strong> e coloca
+              em <strong>Revisar</strong> o que sumir do catálogo.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingAlpoimNow || demonstration}
+              onClick={handleSyncAlpoimNow}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-deep-green px-3.5 text-xs font-bold text-sand hover:opacity-90 disabled:opacity-45"
+            >
+              <RefreshCw
+                size={14}
+                className={syncingAlpoimNow ? "animate-spin" : ""}
+                aria-hidden="true"
+              />
+              {syncingAlpoimNow
+                ? "Sincronizando Alpoim..."
+                : "Sincronizar Alpoim agora (catálogo inteiro)"}
+            </button>
+
+            <button
+              type="button"
+              disabled={dispatchingRobot}
+              onClick={handleTriggerFullRobot}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-deep-green bg-white px-3.5 text-xs font-bold text-deep-green hover:bg-deep-green hover:text-sand disabled:opacity-45"
+            >
+              <Play size={14} aria-hidden="true" />
+              {dispatchingRobot ? "Disparando..." : "Rodar robô completo (3 distribuidoras)"}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cacau/15 bg-white px-3 py-2 text-xs text-text-light">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-deep-green">Última execução (GitHub Actions):</span>
+            {workflowStatus?.latestRun ? (
+              <a
+                href={workflowStatus.latestRun.htmlUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-deep-green underline hover:opacity-80"
+              >
+                {workflowStatus.latestRun.conclusion === "success"
+                  ? "Concluída com sucesso"
+                  : workflowStatus.latestRun.conclusion === "failure"
+                    ? "Falhou"
+                    : workflowStatus.latestRun.status === "in_progress"
+                      ? "Em andamento"
+                      : workflowStatus.latestRun.conclusion || workflowStatus.latestRun.status}
+                {" • "}
+                {formatShortDate(workflowStatus.latestRun.createdAt)}
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            ) : (
+              <span>
+                {loadingWorkflowStatus
+                  ? "Consultando status..."
+                  : "Nenhuma execução registrada ainda."}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            disabled={loadingWorkflowStatus || demonstration}
+            onClick={() => void loadWorkflowStatus()}
+            className="inline-flex items-center gap-1 rounded-md border border-cacau/20 px-2 py-1 text-[11px] font-semibold text-deep-green hover:bg-sand disabled:opacity-45"
+          >
+            <RefreshCw
+              size={11}
+              className={loadingWorkflowStatus ? "animate-spin" : ""}
+              aria-hidden="true"
+            />
+            Atualizar status
+          </button>
+        </div>
+
+        {alpoimSyncResult && (
+          <div
+            className={`mt-3 rounded-lg border p-3 text-xs ${
+              alpoimSyncResult.aborted
+                ? "border-cacau/35 bg-cacau/10 text-cacau"
+                : "border-price-green/30 bg-white text-deep-green"
+            }`}
+          >
+            {alpoimSyncResult.aborted ? (
+              <div className="flex items-start gap-2 font-semibold">
+                <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{alpoimSyncResult.abortReason}</span>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="font-bold text-price-green">
+                  Alpoim concluída: {alpoimSyncResult.crawledCount} produto(s) lido(s) em{" "}
+                  {alpoimSyncResult.pagesFetched} página(s) • {alpoimSyncResult.matchedCount}/
+                  {alpoimSyncResult.storeCount} correspondidos (
+                  {Math.round(alpoimSyncResult.matchRate * 100)}%)
+                </div>
+                <div className="text-text-light">
+                  Aplicados: <strong>{alpoimSyncResult.appliedCount}</strong> (
+                  {alpoimSyncResult.counts.toDisponivel} disponível •{" "}
+                  {alpoimSyncResult.counts.toEsgotado} esgotado •{" "}
+                  {alpoimSyncResult.counts.toRevisar} revisar • {alpoimSyncResult.counts.unchanged}{" "}
+                  sem mudança)
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <details className="mt-3 rounded-lg border border-cacau/15 bg-white p-3 text-xs">
+          <summary className="flex cursor-pointer items-center gap-1.5 font-bold text-deep-green">
+            <Settings2 size={14} aria-hidden="true" />
+            Configuração única do robô (GitHub Secrets)
+          </summary>
+          <div className="mt-2 space-y-2 text-text-light">
+            <p>
+              Para o robô automático rodar todo dia às 06:00 nas 3 distribuidoras (Alpoim, Tropical
+              e SR Móveis), cadastre uma única vez estes 4 secrets no GitHub:
+            </p>
+            <ul className="grid gap-1 sm:grid-cols-2">
+              <li>
+                <code className="rounded bg-sand px-1.5 py-0.5 text-[11px] font-semibold text-deep-green">
+                  SUPABASE_URL
+                </code>
+              </li>
+              <li>
+                <code className="rounded bg-sand px-1.5 py-0.5 text-[11px] font-semibold text-deep-green">
+                  SUPABASE_SERVICE_ROLE_KEY
+                </code>
+              </li>
+              <li>
+                <code className="rounded bg-sand px-1.5 py-0.5 text-[11px] font-semibold text-deep-green">
+                  SR_MOVEIS_USER
+                </code>
+              </li>
+              <li>
+                <code className="rounded bg-sand px-1.5 py-0.5 text-[11px] font-semibold text-deep-green">
+                  SR_MOVEIS_PASS
+                </code>
+              </li>
+            </ul>
+            <p>
+              Opcional: defina{" "}
+              <code className="rounded bg-sand px-1 py-0.5 text-[11px] font-semibold text-deep-green">
+                GITHUB_STOCK_SYNC_TOKEN
+              </code>{" "}
+              na Vercel (token com permissão <em>Actions: Read and write</em>) para disparar o robô
+              completo direto daqui.
+            </p>
+            <a
+              href={
+                workflowStatus?.secretsUrl ??
+                "https://github.com/rafapeck10-max/loja/settings/secrets/actions"
+              }
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-deep-green bg-white px-3 text-[11px] font-bold text-deep-green no-underline hover:bg-deep-green hover:text-sand"
+            >
+              Abrir GitHub Secrets <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          </div>
+        </details>
+      </section>
+
       <section className="rounded-xl border border-cacau/15 bg-white p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">

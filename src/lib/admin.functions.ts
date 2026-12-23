@@ -23,6 +23,11 @@ import {
   type ProductStockStatus,
   type SupplierUrlCheckResult,
 } from "./stock-monitor.ts";
+import {
+  fetchAlpoimPublicCatalog,
+  matchesCanonicalSupplier,
+  planSupplierStockSync,
+} from "./stock-sync-engine.ts";
 
 export interface ProdutoInput {
   id: string;
@@ -1295,6 +1300,242 @@ export const applyProductStockChanges = createServerFn({ method: "POST" })
     invalidatePublicCatalogCache();
     return { updated: totalUpdated };
   });
+
+export interface StockSyncWorkflowLatestRun {
+  id: number;
+  status: string;
+  conclusion: string | null;
+  htmlUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StockSyncWorkflowStatus {
+  canDispatch: boolean;
+  workflowUrl: string;
+  secretsUrl: string;
+  latestRun: StockSyncWorkflowLatestRun | null;
+}
+
+export interface AlpoimSyncNowResult {
+  crawledCount: number;
+  pagesFetched: number;
+  storeCount: number;
+  matchedCount: number;
+  matchRate: number;
+  aborted: boolean;
+  abortReason: string | null;
+  appliedCount: number;
+  counts: {
+    toDisponivel: number;
+    toEsgotado: number;
+    toRevisar: number;
+    unchanged: number;
+  };
+  sampleUpdates: Array<{
+    id: string;
+    nome: string;
+    currentStatus: ProductStockStatus;
+    nextStatus: ProductStockStatus;
+    reason: string;
+  }>;
+}
+
+const VALID_SYNC_SUPPLIERS = new Set(["all", "alpoim", "tropical", "sr-moveis"]);
+
+function stockSyncRepoConfig() {
+  const repo = (process.env.GITHUB_STOCK_SYNC_REPO || "rafapeck10-max/loja").trim();
+  const token = (process.env.GITHUB_STOCK_SYNC_TOKEN || "").trim();
+  return {
+    repo,
+    token,
+    workflowUrl: `https://github.com/${repo}/actions/workflows/stock-sync.yml`,
+    secretsUrl: `https://github.com/${repo}/settings/secrets/actions`,
+  };
+}
+
+export const syncAlpoimCatalogNow = createServerFn({ method: "POST" })
+  .inputValidator((input: { password: string; dryRun?: boolean }) => ({
+    password: String(input?.password ?? ""),
+    dryRun: Boolean(input?.dryRun),
+  }))
+  .handler(async ({ data }): Promise<AlpoimSyncNowResult> => {
+    checkPassword(data.password);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: rows, error } = await supabaseAdmin
+      .from("produtos")
+      .select(
+        "id, nome, slug, sku, fornecedor, url_fornecedor, fonte_preco, url_imagem, status_estoque, estoque_atualizado_em",
+      );
+    if (error) throw new Error(error.message);
+
+    const alpoimProducts = (rows ?? []).filter((row) =>
+      matchesCanonicalSupplier(row.fornecedor, "alpoim"),
+    );
+
+    const { items: remoteItems, pagesFetched } = await fetchAlpoimPublicCatalog({
+      maxPages: 25,
+      perPage: 100,
+      timeoutMs: 10_000,
+    });
+
+    const plan = planSupplierStockSync({
+      supplier: "Alpoim Distribuidora",
+      storeProducts: alpoimProducts,
+      remoteItems,
+    });
+
+    let appliedCount = 0;
+    if (!data.dryRun && !plan.aborted && plan.updates.length > 0) {
+      const byStatus = new Map<ProductStockStatus, string[]>();
+      for (const update of plan.updates) {
+        const bucket = byStatus.get(update.nextStatus) ?? [];
+        bucket.push(update.id);
+        byStatus.set(update.nextStatus, bucket);
+      }
+      const now = new Date().toISOString();
+      for (const [status, ids] of byStatus.entries()) {
+        for (let i = 0; i < ids.length; i += 200) {
+          const chunk = ids.slice(i, i + 200);
+          const { data: updatedRows, error: updateError } = await supabaseAdmin
+            .from("produtos")
+            .update({
+              status_estoque: status,
+              estoque_atualizado_em: now,
+              estoque_fonte: "Robô Alpoim",
+            })
+            .in("id", chunk)
+            .select("id");
+          if (updateError) throw new Error(updateError.message);
+          appliedCount += updatedRows?.length ?? 0;
+        }
+      }
+      invalidatePublicCatalogCache();
+    }
+
+    return {
+      crawledCount: remoteItems.length,
+      pagesFetched,
+      storeCount: plan.storeCount,
+      matchedCount: plan.matchedCount,
+      matchRate: plan.matchRate,
+      aborted: plan.aborted,
+      abortReason: plan.abortReason,
+      appliedCount,
+      counts: plan.counts,
+      sampleUpdates: plan.updates.slice(0, 15),
+    };
+  });
+
+export const getStockSyncWorkflowStatus = createServerFn({ method: "POST" })
+  .inputValidator((input: { password: string }) => ({
+    password: String(input?.password ?? ""),
+  }))
+  .handler(async ({ data }): Promise<StockSyncWorkflowStatus> => {
+    checkPassword(data.password);
+    const { repo, token, workflowUrl, secretsUrl } = stockSyncRepoConfig();
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const headers: Record<string, string> = {
+        accept: "application/vnd.github+json",
+        "user-agent": "MobiAdminStockSync/1.0",
+      };
+      if (token) headers.authorization = `Bearer ${token}`;
+
+      const res = await fetch(
+        `https://api.github.com/repos/${repo}/actions/workflows/stock-sync.yml/runs?per_page=3`,
+        { headers, signal: controller.signal },
+      );
+      if (!res.ok) {
+        return { canDispatch: Boolean(token), workflowUrl, secretsUrl, latestRun: null };
+      }
+      const payload = (await res.json()) as {
+        workflow_runs?: Array<{
+          id: number;
+          status: string;
+          conclusion: string | null;
+          html_url: string;
+          created_at: string;
+          updated_at: string;
+        }>;
+      };
+      const first = payload.workflow_runs?.[0];
+      return {
+        canDispatch: Boolean(token),
+        workflowUrl,
+        secretsUrl,
+        latestRun: first
+          ? {
+              id: first.id,
+              status: first.status,
+              conclusion: first.conclusion,
+              htmlUrl: first.html_url,
+              createdAt: first.created_at,
+              updatedAt: first.updated_at,
+            }
+          : null,
+      };
+    } catch {
+      return { canDispatch: Boolean(token), workflowUrl, secretsUrl, latestRun: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+export const triggerStockSyncWorkflow = createServerFn({ method: "POST" })
+  .inputValidator((input: { password: string; supplier?: string; dryRun?: boolean }) => {
+    const supplier = String(input?.supplier ?? "all")
+      .trim()
+      .toLowerCase();
+    if (!VALID_SYNC_SUPPLIERS.has(supplier)) {
+      throw new Error("Fornecedor inválido para disparar o robô.");
+    }
+    return {
+      password: String(input?.password ?? ""),
+      supplier,
+      dryRun: Boolean(input?.dryRun),
+    };
+  })
+  .handler(
+    async ({ data }): Promise<{ triggered: boolean; needsToken: boolean; workflowUrl: string }> => {
+      checkPassword(data.password);
+      const { repo, token, workflowUrl } = stockSyncRepoConfig();
+      if (!token) {
+        return { triggered: false, needsToken: true, workflowUrl };
+      }
+
+      const res = await fetch(
+        `https://api.github.com/repos/${repo}/actions/workflows/stock-sync.yml/dispatches`,
+        {
+          method: "POST",
+          headers: {
+            accept: "application/vnd.github+json",
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+            "user-agent": "MobiAdminStockSync/1.0",
+          },
+          body: JSON.stringify({
+            ref: "main",
+            inputs: {
+              supplier: data.supplier,
+              dry_run: String(data.dryRun),
+            },
+          }),
+        },
+      );
+
+      if (!res.ok) {
+        const text = (await res.text().catch(() => "")).slice(0, 200);
+        throw new Error(
+          `Não foi possível disparar o robô no GitHub (HTTP ${res.status})${text ? `: ${text}` : "."}`,
+        );
+      }
+      return { triggered: true, needsToken: false, workflowUrl };
+    },
+  );
 
 export const deleteProduto = createServerFn({ method: "POST" })
   .inputValidator((input: { password: string; id: string }) => ({
