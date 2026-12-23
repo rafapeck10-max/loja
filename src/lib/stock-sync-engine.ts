@@ -665,10 +665,10 @@ function classifySrAvailability(record: Record<string, unknown>): {
   rawStatusText?: string;
 } {
   for (const field of [
-    "QTDE",
-    "qtde",
     "saldo",
     "SALDO",
+    "QTDE",
+    "qtde",
     "estoque",
     "ESTOQUE",
     "quantidade",
@@ -854,6 +854,29 @@ function isLikelySrProductObject(obj: Record<string, unknown>): boolean {
   return hasIdOrSku || hasImage || hasStock;
 }
 
+const PLACEHOLDER_SR_REFS = new Set([
+  "0",
+  "00",
+  "000",
+  "0000",
+  "s/r",
+  "sr",
+  "semref",
+  "na",
+  "n/a",
+  "null",
+  "undefined",
+]);
+
+function cleanSrRef(raw: unknown): string {
+  const value = String(raw ?? "").trim();
+  if (!value) return "";
+  const lower = value.toLowerCase().replace(/\s+/g, "");
+  if (lower === "." || lower === "-" || PLACEHOLDER_SR_REFS.has(lower)) return "";
+  if (/^0+$/.test(lower)) return "";
+  return value;
+}
+
 function walkSrPayload(
   node: unknown,
   out: RemoteSupplierItem[],
@@ -872,18 +895,17 @@ function walkSrPayload(
     if (objectEntries.length > 0 && objectEntries.every(isLikelySrProductObject)) {
       for (const obj of objectEntries) {
         const name = getSrName(obj);
-        const refVal = String(
+        const refVal = cleanSrRef(
           obj.REFERENCIA ??
             obj.referencia ??
             obj.sku ??
             obj.codigo ??
             obj.CODIGO ??
             obj.cod ??
-            obj.ref ??
-            "",
-        ).trim();
-        const barcodeVal = String(obj.COD_BARRA ?? obj.codBarra ?? "").trim();
-        const idVal = String(obj.AUTONUMERO ?? obj.autonumero ?? obj.id ?? obj.ID ?? "").trim();
+            obj.ref,
+        );
+        const barcodeVal = cleanSrRef(obj.COD_BARRA ?? obj.codBarra);
+        const idVal = cleanSrRef(obj.AUTONUMERO ?? obj.autonumero ?? obj.id ?? obj.ID);
         const { imageUrl, url } = normalizeSrImageAndUrl(obj);
         const { availability, rawStatusText } = classifySrAvailability(obj);
 
@@ -921,20 +943,20 @@ export function parseSrMoveisRecords(payload: unknown): RemoteSupplierItem[] {
   const deduped = new Map<string, RemoteSupplierItem>();
   for (const item of rawItems) {
     const imgKey = extractImageFileKey(item.imageUrl);
-    const key = item.sku
-      ? `sku:${normalizeToken(item.sku)}`
-      : imgKey
-        ? `img:${imgKey}`
-        : item.externalId
-          ? `id:${item.externalId}`
+    const key = item.externalId
+      ? `id:${item.externalId}`
+      : item.sku
+        ? `sku:${normalizeToken(item.sku)}`
+        : imgKey
+          ? `img:${imgKey}`
           : `name:${normalizeText(item.name)}`;
     const existing = deduped.get(key);
     if (!existing) {
       deduped.set(key, item);
-    } else if (item.availability === "esgotado") {
-      deduped.set(key, { ...existing, ...item, availability: "esgotado" });
-    } else if (existing.availability === "unknown" && item.availability === "disponivel") {
+    } else if (item.availability === "disponivel" && existing.availability !== "disponivel") {
       deduped.set(key, { ...existing, ...item, availability: "disponivel" });
+    } else if (existing.availability === "unknown" && item.availability === "esgotado") {
+      deduped.set(key, { ...existing, ...item, availability: "esgotado" });
     }
   }
   return [...deduped.values()];

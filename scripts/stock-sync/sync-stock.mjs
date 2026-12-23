@@ -294,7 +294,7 @@ async function main() {
         reports.push({
           slug,
           label,
-          status: "Bloqueado (CAPTCHA)",
+          status: "Bloqueado (antibot)",
           storeCount: supplierProducts.length,
           plan: null,
           applied: 0,
