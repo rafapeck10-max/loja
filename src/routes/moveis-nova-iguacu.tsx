@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CepCoverageChecker } from "@/components/CepCoverageChecker";
+import { RegionalFeaturedProducts } from "@/components/RegionalFeaturedProducts";
 import { MAX_INSTALLMENTS, WHATSAPP_DISPLAY, WHATSAPP_URL } from "@/lib/constants";
+import { homepageProductsQueryOptions } from "@/lib/products.functions";
 import { REGIONAL_STORE_PAGES } from "@/lib/regional-pages";
 import { breadcrumbs, jsonLd, seoHead } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-metadata";
@@ -28,6 +30,8 @@ const localFaqs = [
 ];
 
 export const Route = createFileRoute("/moveis-nova-iguacu")({
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(homepageProductsQueryOptions()).catch(() => undefined),
   head: () => ({
     ...seoHead(
       "Móveis em Nova Iguaçu com Pagamento na Entrega e Frete Grátis | Mobi",
@@ -92,6 +96,7 @@ const departments = [
 ];
 
 function LocalPage() {
+  const initialHomepage = Route.useLoaderData();
   return (
     <div className="mobi-wrap py-8 sm:py-10">
       <nav
@@ -136,6 +141,8 @@ function LocalPage() {
         </Link>
       </div>
 
+      <RegionalFeaturedProducts cityName="Nova Iguaçu" initialHomepage={initialHomepage} />
+
       <section className="mt-9" aria-labelledby="local-categories">
         <h2 id="local-categories" className="text-2xl text-deep-green">
           Categorias mais buscadas em Nova Iguaçu e região
@@ -164,10 +171,12 @@ function LocalPage() {
           Cidades e regiões atendidas com frete grátis
         </h2>
         <p className="mt-3 text-sm leading-relaxed text-text-light">
-          Atendemos com frete grátis em até 7 dias úteis endereços dentro do raio operacional de 30
-          km a partir de Nova Iguaçu: Nova Iguaçu, Mesquita, Nilópolis, São João de Meriti, Duque de
-          Caxias, Queimados, Japeri, Paracambi, Seropédica e bairros próximos das Zonas Norte e
-          Oeste do Rio de Janeiro.
+          Em Nova Iguaçu, atendemos bairros como Centro, Comendador Soares, Austin, Cabuçu, Miguel
+          Couto, Posse, Moquetá, Caonze, K11 e Jardim Alvorada (faixas principais CEP 26000–26099 e
+          26200–26299). Também atendemos com frete grátis em até 7 dias úteis endereços dentro do
+          raio operacional de 30 km: Mesquita, Nilópolis, São João de Meriti, Duque de Caxias,
+          Queimados, Japeri, Paracambi, Seropédica e bairros próximos das Zonas Norte e Oeste do Rio
+          de Janeiro.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-text-light">
           <strong className="font-semibold text-deep-green">Exceções:</strong> não entregamos em

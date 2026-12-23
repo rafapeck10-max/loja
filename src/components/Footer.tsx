@@ -5,6 +5,7 @@ import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { PixIcon } from "@/components/PixIcon";
 import { MAX_INSTALLMENTS, WHATSAPP_DISPLAY, WHATSAPP_URL } from "@/lib/constants";
 import { PUBLIC_HELP_PAGES } from "@/lib/public-help-pages";
+import { REGIONAL_STORE_PAGES } from "@/lib/regional-pages";
 import { useHomeConfiguration } from "./HomeConfigurationContext";
 
 export function Footer() {
@@ -42,6 +43,23 @@ export function Footer() {
           >
             Móveis com pagamento na entrega
           </Link>
+          <nav aria-label="Cidades atendidas com frete grátis" className="mt-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-gold">
+              Frete grátis na região:
+            </p>
+            <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+              {REGIONAL_STORE_PAGES.map((item) => (
+                <li key={item.slug}>
+                  <Link
+                    to={item.path}
+                    className="inline-flex min-h-9 items-center text-xs text-sand/90 underline underline-offset-4 hover:text-sand"
+                  >
+                    {item.slug === "moveis-zona-oeste-rj" ? "Zona Oeste RJ" : item.cityName}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
           <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-gold">
             <Truck className="h-5 w-5 shrink-0" /> Pague somente na entrega
           </p>

@@ -114,7 +114,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             url: `${SITE_URL}/`,
             logo: `${SITE_URL}/mobi-logo-approved.png`,
             telephone: WHATSAPP_DISPLAY,
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: "Nova Iguaçu",
+              addressRegion: "RJ",
+              addressCountry: "BR",
+            },
+            priceRange: "$$",
+            paymentAccepted: "Pix, Dinheiro, Cartão de Crédito",
             areaServed: [
+              {
+                "@type": "GeoCircle",
+                geoMidpoint: {
+                  "@type": "GeoCoordinates",
+                  latitude: -22.7592,
+                  longitude: -43.4511,
+                },
+                geoRadius: 30000,
+              },
               {
                 "@type": "City",
                 name: "Nova Iguaçu",

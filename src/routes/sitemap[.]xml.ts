@@ -22,6 +22,7 @@ export const Route = createFileRoute("/sitemap.xml")({
               .gt("preco_atacado", 0)
               .gt("preco_atual", 0)
               .neq("url_imagem", "")
+              .neq("status_estoque", "esgotado")
               .order("id", { ascending: true })
               .range(offset, end);
             if (error) throw new Error(error.message);

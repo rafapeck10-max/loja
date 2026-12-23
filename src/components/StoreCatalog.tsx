@@ -572,6 +572,9 @@ export function StoreCatalog({
             {filtered.length === 1 ? "produto encontrado" : "produtos encontrados"}
             {query.trim() && category !== "all" ? ` em ${getCategory(category)?.label}` : ""}
           </p>
+          <p className="mt-1 text-xs font-medium text-price-green">
+            Frete grátis em Nova Iguaçu e região · Pague somente na entrega
+          </p>
         </div>
         <div className="mobi-results-toolbar">
           <button

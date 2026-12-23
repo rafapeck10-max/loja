@@ -28,6 +28,9 @@ test("product snippets use product facts and remove supplier lines", () => {
   const seo = productSeo(product);
   assert.match(seo.description, /Largura 2 m/);
   assert.match(seo.description, /Marrom/);
+  assert.match(seo.description, /Nova Iguaçu/);
+  assert.doesNotMatch(seo.structured.description, /Nova Iguaçu/);
+  assert.ok(seo.description.length <= 160);
   assert.doesNotMatch(seo.description, /Fornecedor|Distribuidor|Custo|R\$ 100/);
   assert.equal(seo.url, "https://www.mobimb.com.br/produto/sofa-roma");
   assert.equal(seo.structured.offers.price, 1999);
@@ -129,7 +132,7 @@ test("SKU estruturado aceita apenas identificador único válido", () => {
   }
 });
 
-test("productSeo includes Brand, NewCondition, MerchantReturnPolicy, and structured dimensions", () => {
+test("productSeo includes Brand, NewCondition, MerchantReturnPolicy, OfferShippingDetails, and structured dimensions", () => {
   const seo = productSeo({
     ...product,
     descricao: "Sofá retrátil com madeira eucalipto e espuma D33.",
@@ -138,6 +141,24 @@ test("productSeo includes Brand, NewCondition, MerchantReturnPolicy, and structu
   assert.equal(seo.structured.offers.itemCondition, "https://schema.org/NewCondition");
   assert.equal(seo.structured.offers.hasMerchantReturnPolicy.applicableCountry, "BR");
   assert.equal(seo.structured.offers.hasMerchantReturnPolicy.merchantReturnDays, 7);
+  assert.equal(seo.structured.offers.shippingDetails["@type"], "OfferShippingDetails");
+  assert.equal(seo.structured.offers.shippingDetails.shippingRate.value, 0);
+  assert.equal(seo.structured.offers.shippingDetails.shippingRate.currency, "BRL");
+  assert.equal(seo.structured.offers.shippingDetails.shippingDestination.length, 13);
+  for (const dest of seo.structured.offers.shippingDetails.shippingDestination) {
+    assert.equal(dest.addressCountry, "BR");
+    assert.equal(dest.addressRegion, "RJ");
+    const begin = Number(dest.postalCodeRange.postalCodeBegin.slice(0, 5));
+    const end = Number(dest.postalCodeRange.postalCodeEnd.slice(0, 5));
+    assert.equal(
+      begin <= 26199 && end >= 26100,
+      false,
+      `Belford Roxo range must stay excluded: ${begin}-${end}`,
+    );
+  }
+  assert.equal(seo.structured.offers.shippingDetails.deliveryTime.transitTime.maxValue, 7);
+  assert.equal(seo.structured.name, product.nome);
+  assert.equal(seo.title, `${product.nome} em Nova Iguaçu | Mobi`);
   assert.equal(seo.structured.width.value, 200);
   assert.equal(seo.structured.width.unitCode, "CMT");
   assert.equal(seo.structured.height.value, 95);

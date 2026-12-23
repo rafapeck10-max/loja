@@ -91,7 +91,7 @@ export function CepCoverageChecker({
       <div className="mobi-cep-checker-head">
         <label htmlFor={inputId} className="mobi-cep-checker-label">
           <MapPin size={15} aria-hidden="true" />
-          <span>Consultar frete grátis e prazo pelo CEP</span>
+          <span>Consultar frete grátis em Nova Iguaçu e região pelo CEP</span>
         </label>
         <a
           href="https://buscacepinter.correios.com.br/app/endereco/index.php"
@@ -109,7 +109,7 @@ export function CepCoverageChecker({
           type="text"
           inputMode="numeric"
           autoComplete="postal-code"
-          placeholder="00000-000"
+          placeholder="Ex.: 26015-000"
           maxLength={9}
           value={cepInput}
           onChange={(event) => {
