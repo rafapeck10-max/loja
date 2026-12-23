@@ -1,0 +1,65 @@
+name: Sincronizar Estoque das Distribuidoras
+
+on:
+  schedule:
+    # 06:00 BRT (09:00 UTC) todos os dias
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+    inputs:
+      supplier:
+        description: "Distribuidora para sincronizar"
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - alpoim
+          - tropical
+          - sr-moveis
+      dry_run:
+        description: "Apenas simular sem gravar no banco (dry run)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: stock-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependências do projeto
+        run: npm ci
+
+      - name: Instalar Playwright (apenas quando necessário)
+        if: inputs.supplier != 'alpoim'
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium
+
+      - name: Executar robô de estoque
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MOBI_ADMIN_PASSWORD: ${{ secrets.MOBI_ADMIN_PASSWORD }}
+          MOBI_STORE_URL: "https://www.mobimb.com.br"
+          SR_MOVEIS_USER: ${{ secrets.SR_MOVEIS_USER }}
+          SR_MOVEIS_PASS: ${{ secrets.SR_MOVEIS_PASS }}
+          ALPOIM_USER: ${{ secrets.ALPOIM_USER }}
+          ALPOIM_PASS: ${{ secrets.ALPOIM_PASS }}
+          STOCK_SYNC_SUPPLIER: ${{ inputs.supplier || 'all' }}
+          STOCK_SYNC_DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: node --experimental-strip-types scripts/stock-sync/sync-stock.mjs

@@ -24,6 +24,7 @@ import { Route as MoveisZonaOesteRjRouteImport } from './routes/moveis-zona-oest
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AjudaIndexRouteImport } from './routes/ajuda.index'
 import { Route as AjudaSlugRouteImport } from './routes/ajuda.$slug'
+import { Route as ApiStockSyncRouteImport } from './routes/api.stock-sync'
 import { Route as CategoriaSlugRouteImport } from './routes/categoria.$slug'
 import { Route as InspiracaoIndexRouteImport } from './routes/inspiracao.index'
 import { Route as InspiracaoSlugRouteImport } from './routes/inspiracao.$slug'
@@ -105,6 +106,11 @@ const AjudaSlugRoute = AjudaSlugRouteImport.update({
   path: '/ajuda/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStockSyncRoute = ApiStockSyncRouteImport.update({
+  id: '/api/stock-sync',
+  path: '/api/stock-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CategoriaSlugRoute = CategoriaSlugRouteImport.update({
   id: '/categoria/$slug',
   path: '/categoria/$slug',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/moveis-zona-oeste-rj': typeof MoveisZonaOesteRjRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/ajuda/$slug': typeof AjudaSlugRoute
+  '/api/stock-sync': typeof ApiStockSyncRoute
   '/categoria/$slug': typeof CategoriaSlugRoute
   '/inspiracao/$slug': typeof InspiracaoSlugRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/moveis-zona-oeste-rj': typeof MoveisZonaOesteRjRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/ajuda/$slug': typeof AjudaSlugRoute
+  '/api/stock-sync': typeof ApiStockSyncRoute
   '/categoria/$slug': typeof CategoriaSlugRoute
   '/inspiracao/$slug': typeof InspiracaoSlugRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/moveis-zona-oeste-rj': typeof MoveisZonaOesteRjRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/ajuda/$slug': typeof AjudaSlugRoute
+  '/api/stock-sync': typeof ApiStockSyncRoute
   '/categoria/$slug': typeof CategoriaSlugRoute
   '/inspiracao/$slug': typeof InspiracaoSlugRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/moveis-zona-oeste-rj'
     | '/sitemap.xml'
     | '/ajuda/$slug'
+    | '/api/stock-sync'
     | '/categoria/$slug'
     | '/inspiracao/$slug'
     | '/produto/$id'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/moveis-zona-oeste-rj'
     | '/sitemap.xml'
     | '/ajuda/$slug'
+    | '/api/stock-sync'
     | '/categoria/$slug'
     | '/inspiracao/$slug'
     | '/produto/$id'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/moveis-zona-oeste-rj'
     | '/sitemap.xml'
     | '/ajuda/$slug'
+    | '/api/stock-sync'
     | '/categoria/$slug'
     | '/inspiracao/$slug'
     | '/produto/$id'
@@ -271,6 +283,7 @@ export interface RootRouteChildren {
   MoveisZonaOesteRjRoute: typeof MoveisZonaOesteRjRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AjudaSlugRoute: typeof AjudaSlugRoute
+  ApiStockSyncRoute: typeof ApiStockSyncRoute
   CategoriaSlugRoute: typeof CategoriaSlugRoute
   InspiracaoSlugRoute: typeof InspiracaoSlugRoute
   ProdutoIdRoute: typeof ProdutoIdRoute
@@ -385,6 +398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AjudaSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/stock-sync': {
+      id: '/api/stock-sync'
+      path: '/api/stock-sync'
+      fullPath: '/api/stock-sync'
+      preLoaderRoute: typeof ApiStockSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/categoria/$slug': {
       id: '/categoria/$slug'
       path: '/categoria/$slug'
@@ -431,6 +451,7 @@ const rootRouteChildren: RootRouteChildren = {
   MoveisZonaOesteRjRoute: MoveisZonaOesteRjRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AjudaSlugRoute: AjudaSlugRoute,
+  ApiStockSyncRoute: ApiStockSyncRoute,
   CategoriaSlugRoute: CategoriaSlugRoute,
   InspiracaoSlugRoute: InspiracaoSlugRoute,
   ProdutoIdRoute: ProdutoIdRoute,
