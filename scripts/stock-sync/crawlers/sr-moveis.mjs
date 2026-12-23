@@ -197,10 +197,59 @@ export async function crawlSrMoveis() {
     );
 
     apiStatuses.push(...(apiResult.statuses || []));
+    let largestArr = [];
     for (const arr of apiResult.fetched || []) {
       apiFetchedArrays++;
       apiFetchedRows += arr.length;
+      if (arr.length > largestArr.length) largestArr = arr;
       jsonPayloads.push(arr);
+    }
+
+    if (largestArr.length > 0 && largestArr[0] && typeof largestArr[0] === "object") {
+      const toNum = (v) => {
+        if (typeof v === "number" && Number.isFinite(v)) return v;
+        if (typeof v === "string" && /^-?\d+(?:[.,]\d+)?$/.test(v.trim())) {
+          return Number(v.trim().replace(",", "."));
+        }
+        return null;
+      };
+      const counts = {
+        saldoPos: 0,
+        saldoZero: 0,
+        QTDEPos: 0,
+        QTDEZero: 0,
+        qtdePos: 0,
+        qtdeZero: 0,
+      };
+      for (const row of largestArr) {
+        if (!row || typeof row !== "object") continue;
+        const s = toNum(row.saldo ?? row.SALDO);
+        if (s !== null) {
+          if (s > 0) counts.saldoPos++;
+          else counts.saldoZero++;
+        }
+        const Q = toNum(row.QTDE);
+        if (Q !== null) {
+          if (Q > 0) counts.QTDEPos++;
+          else counts.QTDEZero++;
+        }
+        const q = toNum(row.qtde);
+        if (q !== null) {
+          if (q > 0) counts.qtdePos++;
+          else counts.qtdeZero++;
+        }
+      }
+      const samples = largestArr.slice(0, 2).map((row) => ({
+        AUTONUMERO: row?.AUTONUMERO ?? row?.autonumero,
+        saldo: row?.saldo ?? row?.SALDO,
+        QTDE: row?.QTDE,
+        qtde: row?.qtde,
+        estoque: row?.estoque ?? row?.ESTOQUE,
+        ativo: row?.ativo ?? row?.ATIVO,
+      }));
+      console.log(
+        `[sr-moveis-diag] keys=${JSON.stringify(Object.keys(largestArr[0]))} counts=${JSON.stringify(counts)} samples=${JSON.stringify(samples)}`,
+      );
     }
 
     // DOM fallback only if direct authenticated API calls returned fewer than 100 rows

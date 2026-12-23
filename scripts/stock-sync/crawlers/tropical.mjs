@@ -169,10 +169,16 @@ export async function crawlTropical(storeProducts = [], scrapedProducts = []) {
     });
     const page = await context.newPage();
 
+    let antiBotDetected = false;
+
     // Layer 1: Intercept all Glide/Firebase/API responses
     page.on("response", async (response) => {
       try {
         const url = response.url();
+        if (/\/cdn-cgi\/(?:challenge-platform|bm\/)/i.test(url)) {
+          antiBotDetected = true;
+          return;
+        }
         if (
           !/glide\.page|glideapps|googleapis|firestore|cloudfunctions|firebaseio|appspot/i.test(url)
         ) {
@@ -215,9 +221,31 @@ export async function crawlTropical(storeProducts = [], scrapedProducts = []) {
     await page.goto(TROPICAL_CATALOG_URL, { waitUntil: "domcontentloaded", timeout: 25_000 });
     await page
       .waitForFunction(() => (document.body?.innerText || "").trim().length > 80, {
-        timeout: 15_000,
+        timeout: 6000,
       })
       .catch(() => {});
+
+    const challengeTextHit = await page
+      .evaluate(() =>
+        /just a moment|attention required|cf-browser-verification|verify you are human/i.test(
+          `${document.title || ""} ${(document.body?.innerText || "").slice(0, 1000)}`,
+        ),
+      )
+      .catch(() => false);
+
+    if ((antiBotDetected || challengeTextHit) && itemsByKey.size === 0) {
+      console.log(
+        `[tropical] antibot detected (net=${antiBotDetected}, text=${challengeTextHit}) — aborting cleanly without bypass`,
+      );
+      await context.close().catch(() => {});
+      return {
+        blocked: true,
+        reason:
+          "Proteção antibot (Cloudflare) detectada no catálogo Glide da Tropical Móveis — abortado por segurança. Atualize a Tropical pela aba Estoque → Conferência em lote ou Sincronizar raspagem vinculada.",
+        items: [],
+      };
+    }
+
     await page.waitForTimeout(3000);
 
     // Scroll main list to trigger lazy Glide data loading

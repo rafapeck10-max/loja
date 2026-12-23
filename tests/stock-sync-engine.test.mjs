@@ -467,3 +467,45 @@ test("extractGlideRowId, extractOpaqueGlideTropicalRows, and escaped multiline S
   assert.match(plan.updates[0]?.reason || "", /ID Glide/);
 });
 
+test("parseSrMoveisRecords prioritizes saldo over QTDE, dedupes by AUTONUMERO first, prefers disponivel, and ignores placeholder SKUs", () => {
+  const items = parseSrMoveisRecords([
+    {
+      AUTONUMERO: 10,
+      NOME: "Sofá Teste",
+      REFERENCIA: "100",
+      saldo: 5,
+      QTDE: 0,
+      urlImagem: "shared.jpg",
+    },
+    {
+      AUTONUMERO: 11,
+      NOME: "Sofá Teste Variante",
+      REFERENCIA: "100",
+      saldo: 0,
+      QTDE: 0,
+      urlImagem: "shared.jpg",
+    },
+    {
+      AUTONUMERO: 12,
+      NOME: "Item Duplicado Esgotado",
+      REFERENCIA: "0",
+      QTDE: 0,
+    },
+    {
+      AUTONUMERO: 12,
+      NOME: "Item Duplicado Disponivel",
+      REFERENCIA: "0000",
+      QTDE: 3,
+    },
+  ]);
+
+  assert.equal(items.length, 3);
+  const byId = new Map(items.map((item) => [item.externalId, item]));
+  assert.equal(byId.get("10")?.availability, "disponivel");
+  assert.equal(byId.get("11")?.availability, "esgotado");
+  assert.equal(byId.get("12")?.availability, "disponivel");
+  assert.equal(byId.get("12")?.sku, undefined);
+  assert.deepEqual(byId.get("12")?.references, ["12"]);
+});
+
+
