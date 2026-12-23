@@ -16,6 +16,7 @@ import { hasRealReferencePrice } from "./price-reference.ts";
 import { productDisplayPrice } from "./product-display-price";
 import { productMeasurements } from "./product-measurements.ts";
 import { isMissingCurationSchema, readWithOptionalProductColumns } from "./product-schema.ts";
+import { filterAvailableCatalogProducts } from "./stock-monitor.ts";
 
 export type ProductStockStatus = "nao_verificado" | "disponivel" | "esgotado" | "revisar";
 
@@ -267,10 +268,7 @@ async function getCachedPublicProducts(): Promise<Produto[]> {
   return publicCatalogInFlight;
 }
 
-function toCatalogListProduto(
-  product: Produto,
-  options?: { keepDescription?: boolean },
-): Produto {
+function toCatalogListProduto(product: Produto, options?: { keepDescription?: boolean }): Produto {
   let medidas = product.medidas;
   let descricao = product.descricao;
 
@@ -408,9 +406,7 @@ export const getProduto = createServerFn({ method: "GET" })
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id);
     const cached = getFreshCachedPublicProducts();
     if (cached) {
-      return (
-        cached.find((item) => (isUUID ? item.id === data.id : item.slug === data.id)) ?? null
-      );
+      return cached.find((item) => (isUUID ? item.id === data.id : item.slug === data.id)) ?? null;
     }
 
     const supabase = createClient<Database>(
@@ -473,7 +469,7 @@ export const getProdutosByCategoria = createServerFn({ method: "GET" })
     const cat = getCategory(data.slug);
     if (!cat) return [];
 
-    return (await getCachedPublicProducts())
+    return filterAvailableCatalogProducts(await getCachedPublicProducts())
       .filter((product) => categoryMatches(product.categoria, cat.slug))
       .map((product) => toCatalogListProduto(product));
   });
@@ -491,7 +487,7 @@ export const getCatalogProdutos = createServerFn({ method: "GET" })
     ofertas: Boolean(input?.ofertas),
   }))
   .handler(async ({ data }): Promise<Produto[]> => {
-    let items = await getCachedPublicProducts();
+    let items = filterAvailableCatalogProducts(await getCachedPublicProducts());
     if (data.ofertas) {
       items = items.filter((product) =>
         hasRealReferencePrice(product.preco_antigo, productDisplayPrice(product)),
@@ -521,7 +517,7 @@ export const searchCatalogSuggestions = createServerFn({ method: "GET" })
   }))
   .handler(async ({ data }): Promise<SearchCatalogSuggestionItem[]> => {
     if (data.q.length < 2) return [];
-    const products = await getCachedPublicProducts();
+    const products = filterAvailableCatalogProducts(await getCachedPublicProducts());
     return products
       .filter((product) => matchesCatalogSearch(product, data.q))
       .sort((left, right) => catalogSearchScore(right, data.q) - catalogSearchScore(left, data.q))

@@ -16,6 +16,13 @@ import {
 import { invalidatePublicCatalogCache } from "./products.functions";
 import { invalidateHomepageBannersCache } from "./homepage-banners.functions";
 import { galleryArrayFilter, planGalleryRow, validateGalleryRows } from "./admin-gallery-batch";
+import {
+  classifySupplierPageResponse,
+  isAllowedSupplierCheckUrl,
+  isGlideHostname,
+  type ProductStockStatus,
+  type SupplierUrlCheckResult,
+} from "./stock-monitor.ts";
 
 export interface ProdutoInput {
   id: string;
@@ -1075,6 +1082,218 @@ export const syncScrapedStockToProducts = createServerFn({ method: "POST" })
     const esgotadoCount = outOnlyIds.length ? await updateBatch(outOnlyIds, "esgotado") : 0;
     invalidatePublicCatalogCache();
     return { disponivelCount, esgotadoCount };
+  });
+
+const MAX_SUPPLIER_URL_CHECKS_PER_BATCH = 20;
+const SUPPLIER_URL_CHECK_CONCURRENCY = 4;
+const SUPPLIER_URL_CHECK_TIMEOUT_MS = 7000;
+const SUPPLIER_URL_MAX_BODY_BYTES = 256 * 1024;
+
+async function readBoundedResponseText(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) {
+    return (await response.text()).slice(0, 250_000);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: false });
+  let totalBytes = 0;
+  let text = "";
+  try {
+    while (totalBytes < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk =
+        value.byteLength + totalBytes > maxBytes ? value.subarray(0, maxBytes - totalBytes) : value;
+      totalBytes += chunk.byteLength;
+      text += decoder.decode(chunk, { stream: true });
+      if (totalBytes >= maxBytes) {
+        await reader.cancel().catch(() => {});
+        break;
+      }
+    }
+    text += decoder.decode();
+    return text;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+async function checkSingleSupplierUrl(item: {
+  id: string;
+  url: string;
+}): Promise<SupplierUrlCheckResult> {
+  if (!isAllowedSupplierCheckUrl(item.url)) {
+    return {
+      id: item.id,
+      url: item.url,
+      outcome: "inconclusive",
+      confidence: "low",
+      reason: "URL inválida ou bloqueada para verificação automática.",
+      httpStatus: null,
+    };
+  }
+  if (isGlideHostname(item.url)) {
+    return {
+      id: item.id,
+      url: item.url,
+      ...classifySupplierPageResponse({ url: item.url, httpStatus: null }),
+    };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SUPPLIER_URL_CHECK_TIMEOUT_MS);
+  try {
+    const response = await fetch(item.url, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "user-agent": "Mozilla/5.0 (compatible; MobiStockMonitor/1.0)",
+        accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+        "accept-language": "pt-BR,pt;q=0.9",
+      },
+    });
+    const finalUrl = response.url || item.url;
+    if (finalUrl && !isAllowedSupplierCheckUrl(finalUrl)) {
+      await response.body?.cancel().catch(() => {});
+      return {
+        id: item.id,
+        url: item.url,
+        outcome: "inconclusive",
+        confidence: "low",
+        reason: "Redirecionamento para endereço não permitido.",
+        httpStatus: response.status,
+      };
+    }
+    const html = await readBoundedResponseText(response, SUPPLIER_URL_MAX_BODY_BYTES);
+    return {
+      id: item.id,
+      url: item.url,
+      ...classifySupplierPageResponse({
+        url: item.url,
+        finalUrl,
+        httpStatus: response.status,
+        html,
+      }),
+    };
+  } catch (err) {
+    const errorMessage =
+      err instanceof Error
+        ? err.name === "AbortError"
+          ? "Tempo esgotado (7s)"
+          : err.message
+        : "Erro desconhecido";
+    return {
+      id: item.id,
+      url: item.url,
+      ...classifySupplierPageResponse({
+        url: item.url,
+        httpStatus: null,
+        errorMessage,
+      }),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const checkSupplierProductUrls = createServerFn({ method: "POST" })
+  .inputValidator((input: { password: string; items: Array<{ id: string; url: string }> }) => {
+    const rawItems = Array.isArray(input?.items) ? input.items : [];
+    const seen = new Set<string>();
+    const items: Array<{ id: string; url: string }> = [];
+    for (const entry of rawItems) {
+      const id = String(entry?.id ?? "").trim();
+      const url = String(entry?.url ?? "").trim();
+      if (!id || !url || seen.has(id)) continue;
+      seen.add(id);
+      items.push({ id, url });
+      if (items.length >= MAX_SUPPLIER_URL_CHECKS_PER_BATCH) break;
+    }
+    return {
+      password: String(input?.password ?? ""),
+      items,
+    };
+  })
+  .handler(async ({ data }): Promise<{ results: SupplierUrlCheckResult[] }> => {
+    checkPassword(data.password);
+    if (!data.items.length) return { results: [] };
+
+    const results: SupplierUrlCheckResult[] = new Array(data.items.length);
+    let cursor = 0;
+    const workerCount = Math.min(SUPPLIER_URL_CHECK_CONCURRENCY, data.items.length);
+    const workers = Array.from({ length: workerCount }, async () => {
+      while (cursor < data.items.length) {
+        const index = cursor++;
+        results[index] = await checkSingleSupplierUrl(data.items[index]);
+      }
+    });
+    await Promise.all(workers);
+    return { results };
+  });
+
+export const applyProductStockChanges = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      password: string;
+      updates: Array<{ id: string; status: ProductStockStatus }>;
+      source?: string;
+    }) => {
+      const rawUpdates = Array.isArray(input?.updates) ? input.updates : [];
+      const deduped = new Map<string, ProductStockStatus>();
+      for (const entry of rawUpdates) {
+        const id = String(entry?.id ?? "").trim();
+        const status = String(entry?.status ?? "").trim() as ProductStockStatus;
+        if (!id) continue;
+        if (!ALLOWED_STOCK_STATUSES.has(status)) {
+          throw new Error(`Status de estoque inválido: ${status || "vazio"}.`);
+        }
+        deduped.set(id, status);
+      }
+      if (!deduped.size) {
+        throw new Error("Informe ao menos um produto para atualizar o estoque.");
+      }
+      const source =
+        String(input?.source ?? "")
+          .trim()
+          .slice(0, 80) || "Painel Mobi";
+      return {
+        password: String(input?.password ?? ""),
+        updates: [...deduped.entries()].map(([id, status]) => ({ id, status })),
+        source,
+      };
+    },
+  )
+  .handler(async ({ data }): Promise<{ updated: number }> => {
+    checkPassword(data.password);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const byStatus = new Map<ProductStockStatus, string[]>();
+    for (const entry of data.updates) {
+      const bucket = byStatus.get(entry.status) ?? [];
+      bucket.push(entry.id);
+      byStatus.set(entry.status, bucket);
+    }
+
+    const now = new Date().toISOString();
+    let totalUpdated = 0;
+    for (const [status, ids] of byStatus.entries()) {
+      for (let i = 0; i < ids.length; i += 200) {
+        const chunk = ids.slice(i, i + 200);
+        const { data: rows, error } = await supabaseAdmin
+          .from("produtos")
+          .update({
+            status_estoque: status,
+            estoque_atualizado_em: now,
+            estoque_fonte: data.source,
+          })
+          .in("id", chunk)
+          .select("id");
+        if (error) throw new Error(error.message);
+        totalUpdated += rows?.length ?? 0;
+      }
+    }
+
+    invalidatePublicCatalogCache();
+    return { updated: totalUpdated };
   });
 
 export const deleteProduto = createServerFn({ method: "POST" })

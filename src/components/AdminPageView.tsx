@@ -58,6 +58,7 @@ import { SupplierPricingPanel } from "@/components/admin/SupplierPricingPanel";
 import { ScrapedImportsPanel } from "@/components/admin/ScrapedImportsPanel";
 import { GalleryBatchPanel } from "@/components/admin/GalleryBatchPanel";
 import { GoogleShoppingPanel } from "@/components/admin/GoogleShoppingPanel";
+import { StockMonitorPanel } from "@/components/admin/StockMonitorPanel";
 import { StoreOrdersPanel } from "@/components/admin/StoreOrdersPanel";
 import { createRemoteStudioTransport } from "@/lib/admin-studio-remote";
 import { isEligibleBundleProduct } from "@/lib/product-bundles";
@@ -828,7 +829,11 @@ export function AdminDashboard({
     <AdminWorkspace
       area={workspaceTab}
       demonstration={demonstration}
-      badges={{ fornecedores: totals.awaiting, revisao: pendingScrapedProducts.length }}
+      badges={{
+        fornecedores: totals.awaiting,
+        estoque: produtos.filter((p) => p.status_estoque === "revisar").length,
+        revisao: pendingScrapedProducts.length,
+      }}
       onNavigate={setWorkspaceTab}
       onLogout={onLogout}
       onSearch={(query) => {
@@ -1564,6 +1569,19 @@ export function AdminDashboard({
           aria-label="Pedidos do site"
         >
           <StoreOrdersPanel password={password} />
+        </section>
+        <section
+          hidden={workspaceTab !== "estoque"}
+          data-state={workspaceTab === "estoque" ? "active" : "inactive"}
+          className="admin-workspace-panel"
+          aria-label="Controle de estoque"
+        >
+          <StockMonitorPanel
+            password={password}
+            products={produtos}
+            onUpdated={refresh}
+            demonstration={demonstration}
+          />
         </section>
       </div>
 

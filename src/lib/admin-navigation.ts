@@ -1,6 +1,7 @@
 export type AdminViewId =
   | "overview"
   | "produtos"
+  | "estoque"
   | "fornecedores"
   | "revisao"
   | "shopping"
@@ -20,7 +21,16 @@ export interface AdminNavView {
 }
 
 export interface AdminNavGroup {
-  id: "start" | "pricing" | "catalog" | "imports" | "orders" | "storeContent" | "channels" | "more";
+  id:
+    | "start"
+    | "pricing"
+    | "catalog"
+    | "stock"
+    | "imports"
+    | "orders"
+    | "storeContent"
+    | "channels"
+    | "more";
   section: "operacao" | "loja";
   label: string;
   defaultView: AdminViewId;
@@ -48,6 +58,13 @@ export const ADMIN_NAV_GROUPS = [
     label: "Produtos",
     defaultView: "produtos",
     views: [{ id: "produtos", label: "Produtos" }],
+  },
+  {
+    id: "stock",
+    section: "operacao",
+    label: "Estoque",
+    defaultView: "estoque",
+    views: [{ id: "estoque", label: "Estoque" }],
   },
   {
     id: "imports",

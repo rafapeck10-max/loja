@@ -14,11 +14,12 @@ import {
   UNCATEGORIZED_CATEGORY_KEY,
 } from "../src/lib/admin-filters.ts";
 
-test("reorganized admin navigation preserves all 14 views with clean daily shortcuts", () => {
+test("reorganized admin navigation preserves all 15 views with clean daily shortcuts", () => {
   const expectedViews = [
     "overview",
     "fornecedores",
     "produtos",
+    "estoque",
     "revisao",
     "pedidos",
     "vitrine",
@@ -37,7 +38,14 @@ test("reorganized admin navigation preserves all 14 views with clean daily short
   const operacaoViews = ADMIN_NAV_GROUPS.filter((group) => group.section === "operacao").flatMap(
     (group) => group.views.map((view) => view.id),
   );
-  assert.deepEqual(operacaoViews, ["overview", "fornecedores", "produtos", "revisao", "pedidos"]);
+  assert.deepEqual(operacaoViews, [
+    "overview",
+    "fornecedores",
+    "produtos",
+    "estoque",
+    "revisao",
+    "pedidos",
+  ]);
 
   for (const viewId of expectedViews) {
     assert.ok(getAdminNavGroup(viewId));
