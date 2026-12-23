@@ -1363,16 +1363,23 @@ export const syncAlpoimCatalogNow = createServerFn({ method: "POST" })
     checkPassword(data.password);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: rows, error } = await supabaseAdmin
-      .from("produtos")
-      .select(
-        "id, nome, slug, sku, fornecedor, url_fornecedor, fonte_preco, url_imagem, status_estoque, estoque_atualizado_em",
-      );
-    if (error) throw new Error(error.message);
+    const batchSize = 500;
+    const rows = [];
+    for (let offset = 0; ; offset += batchSize) {
+      const { data: batch, error } = await supabaseAdmin
+        .from("produtos")
+        .select(
+          "id, nome, slug, sku, fornecedor, url_fornecedor, fonte_preco, url_imagem, status_estoque, estoque_atualizado_em",
+        )
+        .order("id", { ascending: true })
+        .range(offset, offset + batchSize - 1);
+      if (error) throw new Error(error.message);
+      const list = batch ?? [];
+      rows.push(...list);
+      if (list.length < batchSize) break;
+    }
 
-    const alpoimProducts = (rows ?? []).filter((row) =>
-      matchesCanonicalSupplier(row.fornecedor, "alpoim"),
-    );
+    const alpoimProducts = rows.filter((row) => matchesCanonicalSupplier(row.fornecedor, "alpoim"));
 
     const { items: remoteItems, pagesFetched } = await fetchAlpoimPublicCatalog({
       maxPages: 25,

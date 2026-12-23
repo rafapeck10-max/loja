@@ -59,12 +59,68 @@ function parseCliArgs(argv) {
   };
 }
 
+const PAGE_SIZE = 500;
+
+function getStoreApiConfig() {
+  const adminPassword = (process.env.MOBI_ADMIN_PASSWORD || "").trim();
+  const storeUrl = (process.env.MOBI_STORE_URL || "https://www.mobimb.com.br")
+    .trim()
+    .replace(/\/+$/, "");
+  return { adminPassword, storeUrl };
+}
+
+async function fetchStoreDataViaStoreApi() {
+  const { adminPassword, storeUrl } = getStoreApiConfig();
+  const res = await fetch(`${storeUrl}/api/stock-sync`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-admin-password": adminPassword,
+    },
+    body: JSON.stringify({ action: "list" }),
+  });
+  if (!res.ok) {
+    const text = (await res.text().catch(() => "")).slice(0, 200);
+    throw new Error(`Erro ao ler catálogo via API da loja (HTTP ${res.status}): ${text}`);
+  }
+  const payload = await res.json();
+  return {
+    mode: "api",
+    supabase: null,
+    storeProducts: Array.isArray(payload.storeProducts) ? payload.storeProducts : [],
+    scrapedProducts: Array.isArray(payload.scrapedProducts) ? payload.scrapedProducts : [],
+  };
+}
+
+async function applyUpdatesViaStoreApi(updates, sourceLabel) {
+  const { adminPassword, storeUrl } = getStoreApiConfig();
+  const bodyUpdates = updates.map((u) => ({ id: u.id, status: u.nextStatus }));
+  const res = await fetch(`${storeUrl}/api/stock-sync`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-admin-password": adminPassword,
+    },
+    body: JSON.stringify({ action: "apply", updates: bodyUpdates, source: sourceLabel }),
+  });
+  if (!res.ok) {
+    const text = (await res.text().catch(() => "")).slice(0, 200);
+    throw new Error(`Erro ao aplicar estoque via API da loja (HTTP ${res.status}): ${text}`);
+  }
+  const payload = await res.json();
+  return Number(payload.updated ?? 0);
+}
+
 async function fetchStoreDataFromSupabase() {
   const supabaseUrl = (process.env.SUPABASE_URL || "").trim();
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   if (!supabaseUrl || !serviceRoleKey) {
+    const { adminPassword } = getStoreApiConfig();
+    if (adminPassword) {
+      return fetchStoreDataViaStoreApi();
+    }
     throw new Error(
-      "Variáveis SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY são obrigatórias para sincronizar com o banco.",
+      "Configure MOBI_ADMIN_PASSWORD (recomendado) ou SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY para sincronizar com a loja.",
     );
   }
 
@@ -73,25 +129,43 @@ async function fetchStoreDataFromSupabase() {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: produtos, error: prodError } = await supabase
-    .from("produtos")
-    .select(
-      "id, nome, slug, sku, fornecedor, url_fornecedor, fonte_preco, url_imagem, status_estoque, estoque_atualizado_em",
-    );
-  if (prodError) throw new Error(`Erro ao ler public.produtos: ${prodError.message}`);
+  const storeProducts = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("produtos")
+      .select(
+        "id, nome, slug, sku, fornecedor, url_fornecedor, fonte_preco, url_imagem, status_estoque, estoque_atualizado_em",
+      )
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new Error(`Erro ao ler public.produtos: ${error.message}`);
+    const batch = data ?? [];
+    storeProducts.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+  }
 
-  const { data: scrapedProducts, error: scrapError } = await supabase
-    .from("scraped_products")
-    .select("product_id, supplier, source_url")
-    .not("source_url", "is", null);
-  if (scrapError) {
-    console.warn(`Aviso ao ler scraped_products: ${scrapError.message}`);
+  const scrapedProducts = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("scraped_products")
+      .select("product_id, supplier, source_url")
+      .not("source_url", "is", null)
+      .order("id", { ascending: true })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) {
+      console.warn(`Aviso ao ler scraped_products: ${error.message}`);
+      break;
+    }
+    const batch = data ?? [];
+    scrapedProducts.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
   }
 
   return {
+    mode: "supabase",
     supabase,
-    storeProducts: produtos ?? [],
-    scrapedProducts: scrapedProducts ?? [],
+    storeProducts,
+    scrapedProducts,
   };
 }
 
@@ -149,6 +223,7 @@ function buildMarkdownSummary(reports, dryRun) {
 
 async function main() {
   const { suppliers, dryRun, fixturePath } = parseCliArgs(process.argv.slice(2));
+  let transportMode = "fixture";
   let supabase = null;
   let storeProducts = [];
   let scrapedProducts = [];
@@ -161,6 +236,7 @@ async function main() {
     fixtureRemote = raw.remoteBySupplier || {};
   } else {
     const loaded = await fetchStoreDataFromSupabase();
+    transportMode = loaded.mode;
     supabase = loaded.supabase;
     storeProducts = loaded.storeProducts;
     scrapedProducts = loaded.scrapedProducts;
@@ -240,8 +316,12 @@ async function main() {
       } else if (dryRun) {
         status = "Simulado";
         note = `${plan.updates.length} alteração(ões) planejada(s), nenhuma gravada (--dry-run).`;
-      } else if (supabase && plan.updates.length > 0) {
-        applied = await applyUpdates(supabase, plan.updates, `Robô ${label}`);
+      } else if (plan.updates.length > 0) {
+        if (transportMode === "api") {
+          applied = await applyUpdatesViaStoreApi(plan.updates, `Robô ${label}`);
+        } else if (supabase) {
+          applied = await applyUpdates(supabase, plan.updates, `Robô ${label}`);
+        }
       }
 
       reports.push({

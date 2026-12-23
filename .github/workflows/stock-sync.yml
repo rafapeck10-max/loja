@@ -54,6 +54,8 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MOBI_ADMIN_PASSWORD: ${{ secrets.MOBI_ADMIN_PASSWORD }}
+          MOBI_STORE_URL: "https://www.mobimb.com.br"
           SR_MOVEIS_USER: ${{ secrets.SR_MOVEIS_USER }}
           SR_MOVEIS_PASS: ${{ secrets.SR_MOVEIS_PASS }}
           ALPOIM_USER: ${{ secrets.ALPOIM_USER }}

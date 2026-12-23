@@ -629,17 +629,12 @@ export function StockMonitorPanel({
           <div className="mt-2 space-y-2 text-text-light">
             <p>
               Para o robô automático rodar todo dia às 06:00 nas 3 distribuidoras (Alpoim, Tropical
-              e SR Móveis), cadastre uma única vez estes 4 secrets no GitHub:
+              e SR Móveis), cadastre uma única vez estes secrets no GitHub:
             </p>
             <ul className="grid gap-1 sm:grid-cols-2">
               <li>
                 <code className="rounded bg-sand px-1.5 py-0.5 text-[11px] font-semibold text-deep-green">
-                  SUPABASE_URL
-                </code>
-              </li>
-              <li>
-                <code className="rounded bg-sand px-1.5 py-0.5 text-[11px] font-semibold text-deep-green">
-                  SUPABASE_SERVICE_ROLE_KEY
+                  MOBI_ADMIN_PASSWORD
                 </code>
               </li>
               <li>
@@ -653,6 +648,21 @@ export function StockMonitorPanel({
                 </code>
               </li>
             </ul>
+            <p>
+              Alternativa opcional: em vez de{" "}
+              <code className="rounded bg-sand px-1 py-0.5 text-[11px] font-semibold text-deep-green">
+                MOBI_ADMIN_PASSWORD
+              </code>
+              , você pode usar{" "}
+              <code className="rounded bg-sand px-1 py-0.5 text-[11px] font-semibold text-deep-green">
+                SUPABASE_URL
+              </code>{" "}
+              e{" "}
+              <code className="rounded bg-sand px-1 py-0.5 text-[11px] font-semibold text-deep-green">
+                SUPABASE_SERVICE_ROLE_KEY
+              </code>
+              .
+            </p>
             <p>
               Opcional: defina{" "}
               <code className="rounded bg-sand px-1 py-0.5 text-[11px] font-semibold text-deep-green">
