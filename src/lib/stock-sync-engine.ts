@@ -156,9 +156,20 @@ export function extractImageFileKey(rawUrl: string | null | undefined): string {
   return key;
 }
 
+export function extractGlideRowId(rawUrl: string | null | undefined): string {
+  if (!rawUrl || typeof rawUrl !== "string") return "";
+  const match = rawUrl.match(/\/r\/([^/?#]+)(?:[?#].*)?$/i);
+  if (!match?.[1]) return "";
+  try {
+    return decodeURIComponent(match[1]).trim();
+  } catch {
+    return match[1].trim();
+  }
+}
+
 export function extractReferenceTokens(text: string | null | undefined): string[] {
   if (!text || typeof text !== "string") return [];
-  const trimmed = text.trim();
+  const trimmed = text.replace(/\\n/g, "\n").trim();
   if (!trimmed) return [];
 
   const tokens = new Set<string>();
@@ -167,9 +178,11 @@ export function extractReferenceTokens(text: string | null | undefined): string[
     if (tok.length >= 2) tokens.add(tok);
   };
 
-  addToken(trimmed);
-  for (const part of trimmed.split(/[|/;,]+/)) {
+  for (const part of trimmed.split(/[|/;,:\r\n]+/)) {
     addToken(part);
+  }
+  if (!trimmed.includes("\n")) {
+    addToken(trimmed);
   }
 
   // Extract patterns like "TROP 003015" or "TROP-003015"
@@ -359,7 +372,7 @@ export async function fetchAlpoimPublicCatalog(options?: {
   }
 
   if (includeOutOfStockPass) {
-    for (let page = 1; page <= 5; page++) {
+    for (let page = 1; page <= 15; page++) {
       const outUrl = `${baseUrl}?stock_status=outofstock&per_page=${perPage}&page=${page}`;
       let result: { data: unknown[]; res: Response } | null = null;
       try {
@@ -368,10 +381,7 @@ export async function fetchAlpoimPublicCatalog(options?: {
         break;
       }
       if (!result || result.data.length === 0) break;
-      const items = parseAlpoimStoreProducts(result.data).map((item) => ({
-        ...item,
-        availability: "esgotado" as const,
-      }));
+      const items = parseAlpoimStoreProducts(result.data);
       for (const item of items) mergeItem(item);
       if (result.data.length < perPage) break;
       const totalPagesRaw = result.res.headers.get("x-wp-totalpages");
@@ -495,6 +505,157 @@ export function parseTropicalPayloadRecords(payload: unknown): RemoteSupplierIte
   return [...deduped.values()];
 }
 
+function collectDirectStrings(node: unknown, depth = 0): string[] {
+  if (depth > 2 || node == null) return [];
+  if (typeof node === "string") return [node.trim()].filter(Boolean);
+  if (Array.isArray(node)) {
+    return node.flatMap((entry) => collectDirectStrings(entry, depth + 1));
+  }
+  if (typeof node === "object") {
+    return Object.values(node as Record<string, unknown>).flatMap((entry) =>
+      collectDirectStrings(entry, depth + 1),
+    );
+  }
+  return [];
+}
+
+function pickBestTropicalTitle(strings: readonly string[], refs: readonly string[]): string {
+  const refSet = new Set(refs.map((r) => normalizeToken(r)));
+  for (const raw of strings) {
+    const clean = raw.replace(/\s+/g, " ").trim();
+    if (clean.length < 4 || clean.length > 140) continue;
+    if (/^https?:\/\//i.test(clean)) continue;
+    if (/^[A-Za-z0-9._-]{16,32}$/.test(clean) && !clean.includes(" ")) continue;
+    if (/^\d{4}-\d{2}-\d{2}/.test(clean)) continue;
+    if (/DISPON[IÍ]VEL|INDISPON[IÍ]VEL|ESGOTAD|MEDIDAS|^\s*TROP\s*\d+/i.test(clean)) continue;
+    if (refSet.has(normalizeToken(clean))) continue;
+    if (/[a-zA-ZÀ-ÿ]{3,}/.test(clean)) return clean;
+  }
+  return refs[0] || "";
+}
+
+function walkOpaqueGlideRows(
+  node: unknown,
+  knownRowIds: ReadonlySet<string> | undefined,
+  out: RemoteSupplierItem[],
+  visited: Set<object>,
+  depth: number,
+) {
+  if (depth > 12 || node == null || typeof node !== "object") return;
+  if (visited.has(node)) return;
+  visited.add(node);
+
+  if (Array.isArray(node)) {
+    const flatStrings = collectDirectStrings(node, 1);
+    const matchedRowId =
+      knownRowIds && knownRowIds.size > 0 ? flatStrings.find((s) => knownRowIds.has(s)) || "" : "";
+    const refMatches = flatStrings.join(" ").match(/\bTROP\s*[-_:]?\s*\d{3,}\b/gi) ?? [];
+    if ((matchedRowId || refMatches.length > 0) && flatStrings.length <= 80) {
+      const availability = classifyTropicalAvailabilityTexts(flatStrings);
+      const uniqueRefs = [...new Set([matchedRowId, ...refMatches].filter(Boolean))];
+      const name = pickBestTropicalTitle(flatStrings, uniqueRefs);
+      if (name && (matchedRowId || availability !== "unknown")) {
+        out.push({
+          ...(matchedRowId ? { externalId: matchedRowId } : {}),
+          ...(refMatches[0] ? { sku: refMatches[0] } : {}),
+          references: uniqueRefs,
+          name,
+          availability,
+          ...(availability !== "unknown"
+            ? {
+                rawStatusText: flatStrings
+                  .filter((l) => /DISPON[IÍ]VEL|INDISPON[IÍ]VEL|ESGOTAD/i.test(l))
+                  .slice(0, 4)
+                  .join(" | ")
+                  .slice(0, 220),
+              }
+            : {}),
+        });
+      }
+    }
+    for (const entry of node) {
+      if (entry && typeof entry === "object") {
+        walkOpaqueGlideRows(entry, knownRowIds, out, visited, depth + 1);
+      }
+    }
+    return;
+  }
+
+  const obj = node as Record<string, unknown>;
+  const objStrings = collectDirectStrings(obj, 1);
+  const explicitRowId =
+    typeof obj.$rowID === "string"
+      ? obj.$rowID.trim()
+      : typeof obj.rowID === "string"
+        ? obj.rowID.trim()
+        : typeof obj.rowId === "string"
+          ? obj.rowId.trim()
+          : "";
+  const knownMatchedId =
+    knownRowIds && knownRowIds.size > 0
+      ? explicitRowId && knownRowIds.has(explicitRowId)
+        ? explicitRowId
+        : objStrings.find((s) => knownRowIds.has(s)) || ""
+      : "";
+  const refMatches = objStrings.join(" ").match(/\bTROP\s*[-_:]?\s*\d{3,}\b/gi) ?? [];
+
+  if ((knownMatchedId || refMatches.length > 0) && objStrings.length <= 80) {
+    const availability = classifyTropicalAvailabilityTexts(objStrings);
+    const uniqueRefs = [
+      ...new Set([knownMatchedId || explicitRowId, ...refMatches].filter(Boolean)),
+    ];
+    const name = pickBestTropicalTitle(objStrings, uniqueRefs);
+    if (name && (knownMatchedId || availability !== "unknown")) {
+      out.push({
+        ...(knownMatchedId || explicitRowId ? { externalId: knownMatchedId || explicitRowId } : {}),
+        ...(refMatches[0] ? { sku: refMatches[0] } : {}),
+        references: uniqueRefs,
+        name,
+        availability,
+        ...(availability !== "unknown"
+          ? {
+              rawStatusText: objStrings
+                .filter((l) => /DISPON[IÍ]VEL|INDISPON[IÍ]VEL|ESGOTAD/i.test(l))
+                .slice(0, 4)
+                .join(" | ")
+                .slice(0, 220),
+            }
+          : {}),
+      });
+    }
+  }
+
+  for (const value of Object.values(obj)) {
+    if (value && typeof value === "object") {
+      walkOpaqueGlideRows(value, knownRowIds, out, visited, depth + 1);
+    }
+  }
+}
+
+export function extractOpaqueGlideTropicalRows(
+  payload: unknown,
+  knownRowIds?: ReadonlySet<string>,
+): RemoteSupplierItem[] {
+  const rawItems: RemoteSupplierItem[] = [];
+  walkOpaqueGlideRows(payload, knownRowIds, rawItems, new Set<object>(), 0);
+
+  const deduped = new Map<string, RemoteSupplierItem>();
+  for (const item of rawItems) {
+    const key = item.externalId
+      ? `row:${item.externalId}`
+      : item.sku
+        ? `sku:${normalizeToken(item.sku)}`
+        : `name:${normalizeText(item.name)}`;
+    const existing = deduped.get(key);
+    if (!existing) {
+      deduped.set(key, item);
+    } else if (existing.availability === "unknown" && item.availability !== "unknown") {
+      deduped.set(key, { ...existing, ...item });
+    }
+  }
+  return [...deduped.values()];
+}
+
 // ---------------------------------------------------------------------------
 // Parser 3: SR Móveis Atacadão (Vue 3 SPA API / DOM cards)
 // ---------------------------------------------------------------------------
@@ -503,7 +664,20 @@ function classifySrAvailability(record: Record<string, unknown>): {
   availability: RemoteStockAvailability;
   rawStatusText?: string;
 } {
-  for (const field of ["estoque", "saldo", "quantidade", "qtd", "stock", "qty"]) {
+  for (const field of [
+    "QTDE",
+    "qtde",
+    "saldo",
+    "SALDO",
+    "estoque",
+    "ESTOQUE",
+    "quantidade",
+    "QUANTIDADE",
+    "qtd",
+    "QTD",
+    "stock",
+    "qty",
+  ]) {
     if (!(field in record)) continue;
     const raw = record[field];
     if (typeof raw === "number" && Number.isFinite(raw)) {
@@ -523,7 +697,15 @@ function classifySrAvailability(record: Record<string, unknown>): {
     }
   }
 
-  for (const field of ["disponivel", "ativo", "em_estoque", "in_stock", "available"]) {
+  for (const field of [
+    "disponivel",
+    "DISPONIVEL",
+    "ativo",
+    "ATIVO",
+    "em_estoque",
+    "in_stock",
+    "available",
+  ]) {
     if (!(field in record)) continue;
     const raw = record[field];
     if (typeof raw === "boolean") {
@@ -540,7 +722,15 @@ function classifySrAvailability(record: Record<string, unknown>): {
     }
   }
 
-  for (const field of ["status", "situacao", "disponibilidade", "availability", "stock_status"]) {
+  for (const field of [
+    "status",
+    "STATUS",
+    "situacao",
+    "SITUACAO",
+    "disponibilidade",
+    "availability",
+    "stock_status",
+  ]) {
     if (!(field in record)) continue;
     const text = String(record[field] ?? "").trim();
     if (!text) continue;
@@ -555,20 +745,102 @@ function classifySrAvailability(record: Record<string, unknown>): {
   return { availability: "unknown" };
 }
 
+function getSrName(obj: Record<string, unknown>): string {
+  const raw =
+    obj.NOME ??
+    obj.nomeProduto ??
+    obj.nome ??
+    obj.DESCRICAO ??
+    obj.descricao ??
+    obj.produto ??
+    obj.titulo ??
+    obj.name ??
+    obj.title;
+  return typeof raw === "string" ? raw.trim() : "";
+}
+
+function normalizeSrImageAndUrl(obj: Record<string, unknown>): {
+  imageUrl?: string;
+  url?: string;
+} {
+  const rawImg =
+    obj.urlImagem ??
+    obj.URL_IMAGEM ??
+    obj.url_imagem ??
+    obj.imagem ??
+    obj.IMAGEM ??
+    obj.foto ??
+    obj.img ??
+    obj.imageUrl ??
+    obj.image ??
+    obj.url ??
+    obj.url2 ??
+    obj.urlImagem2 ??
+    "";
+  const imgStr = typeof rawImg === "string" ? rawImg.trim() : "";
+  let imageUrl = "";
+  if (imgStr) {
+    if (/^https?:\/\//i.test(imgStr)) {
+      imageUrl = imgStr;
+    } else if (/\.(?:jpe?g|png|webp|gif|avif)(?:\?.*)?$/i.test(imgStr)) {
+      imageUrl = `https://srmoveisatacadao.com.br/imagem/${imgStr.replace(/^\/+/, "")}`;
+    }
+  }
+
+  const rawUrl =
+    obj.permalink ??
+    obj.link ??
+    (typeof obj.url === "string" && obj.url.startsWith("http") && !obj.url.includes("/imagem/")
+      ? obj.url
+      : "");
+  const url = typeof rawUrl === "string" && rawUrl.trim().startsWith("http") ? rawUrl.trim() : "";
+
+  return {
+    ...(imageUrl ? { imageUrl } : {}),
+    ...(url ? { url } : {}),
+  };
+}
+
 function isLikelySrProductObject(obj: Record<string, unknown>): boolean {
-  const nameRaw = obj.nome ?? obj.descricao ?? obj.produto ?? obj.titulo ?? obj.name ?? obj.title;
-  const name = typeof nameRaw === "string" ? nameRaw.trim() : "";
+  const name = getSrName(obj);
   if (name.length < 3 || name.length > 200) return false;
 
-  const hasIdOrSku = ["codigo", "cod", "sku", "referencia", "ref", "id"].some(
-    (k) => obj[k] != null && String(obj[k]).trim() !== "",
-  );
-  const hasImage = ["imagem", "foto", "img", "url_imagem", "image", "imageUrl", "image_url"].some(
-    (k) => typeof obj[k] === "string" && String(obj[k]).trim() !== "",
-  );
+  const hasIdOrSku = [
+    "REFERENCIA",
+    "referencia",
+    "COD_BARRA",
+    "codBarra",
+    "AUTONUMERO",
+    "autonumero",
+    "codigo",
+    "CODIGO",
+    "cod",
+    "sku",
+    "ref",
+    "id",
+    "ID",
+  ].some((k) => obj[k] != null && String(obj[k]).trim() !== "");
+
+  const hasImage = [
+    "urlImagem",
+    "URL_IMAGEM",
+    "url_imagem",
+    "imagem",
+    "IMAGEM",
+    "foto",
+    "img",
+    "image",
+    "imageUrl",
+    "url",
+  ].some((k) => typeof obj[k] === "string" && String(obj[k]).trim() !== "");
+
   const hasStock = [
-    "estoque",
+    "QTDE",
+    "qtde",
     "saldo",
+    "SALDO",
+    "estoque",
+    "ESTOQUE",
     "quantidade",
     "qtd",
     "disponivel",
@@ -599,34 +871,31 @@ function walkSrPayload(
     );
     if (objectEntries.length > 0 && objectEntries.every(isLikelySrProductObject)) {
       for (const obj of objectEntries) {
-        const name = String(
-          obj.nome ?? obj.descricao ?? obj.produto ?? obj.titulo ?? obj.name ?? obj.title ?? "",
+        const name = getSrName(obj);
+        const refVal = String(
+          obj.REFERENCIA ??
+            obj.referencia ??
+            obj.sku ??
+            obj.codigo ??
+            obj.CODIGO ??
+            obj.cod ??
+            obj.ref ??
+            "",
         ).trim();
-        const skuRaw = obj.sku ?? obj.codigo ?? obj.cod ?? obj.referencia ?? obj.ref ?? "";
-        const idRaw = obj.id ?? "";
-        const imgRaw =
-          obj.imageUrl ??
-          obj.image_url ??
-          obj.url_imagem ??
-          obj.imagem ??
-          obj.foto ??
-          obj.img ??
-          obj.image ??
-          "";
-        const urlRaw = obj.url ?? obj.link ?? obj.permalink ?? "";
+        const barcodeVal = String(obj.COD_BARRA ?? obj.codBarra ?? "").trim();
+        const idVal = String(obj.AUTONUMERO ?? obj.autonumero ?? obj.id ?? obj.ID ?? "").trim();
+        const { imageUrl, url } = normalizeSrImageAndUrl(obj);
         const { availability, rawStatusText } = classifySrAvailability(obj);
 
-        const sku = String(skuRaw ?? "").trim();
-        const externalId = String(idRaw ?? "").trim();
+        const sku = refVal || barcodeVal;
+        const references = [...new Set([refVal, barcodeVal, idVal].filter(Boolean))];
         out.push({
-          ...(externalId ? { externalId } : {}),
+          ...(idVal ? { externalId: idVal } : {}),
           ...(sku ? { sku } : {}),
-          references: [sku, externalId].filter(Boolean),
+          references,
           name,
-          ...(typeof urlRaw === "string" && urlRaw.startsWith("http")
-            ? { url: urlRaw.trim() }
-            : {}),
-          ...(typeof imgRaw === "string" && imgRaw.trim() ? { imageUrl: imgRaw.trim() } : {}),
+          ...(url ? { url } : {}),
+          ...(imageUrl ? { imageUrl } : {}),
           availability,
           ...(rawStatusText ? { rawStatusText } : {}),
         });
@@ -676,6 +945,7 @@ export function parseSrMoveisRecords(payload: unknown): RemoteSupplierItem[] {
 // ---------------------------------------------------------------------------
 
 function buildRemoteIndex(remoteItems: readonly RemoteSupplierItem[]) {
+  const byGlideRow = new Map<string, RemoteSupplierItem[]>();
   const byRef = new Map<string, RemoteSupplierItem[]>();
   const byUrl = new Map<string, RemoteSupplierItem[]>();
   const byImg = new Map<string, RemoteSupplierItem[]>();
@@ -689,6 +959,18 @@ function buildRemoteIndex(remoteItems: readonly RemoteSupplierItem[]) {
   };
 
   for (const item of remoteItems) {
+    const glideIds = new Set<string>();
+    const urlRowId = extractGlideRowId(item.url);
+    if (urlRowId) glideIds.add(urlRowId);
+    if (item.externalId && item.externalId.length >= 10) glideIds.add(item.externalId.trim());
+    for (const rawRef of item.references ?? []) {
+      const cleanRef = rawRef.trim();
+      if (/^[A-Za-z0-9._-]{14,36}$/.test(cleanRef) && !/^TROP/i.test(cleanRef)) {
+        glideIds.add(cleanRef);
+      }
+    }
+    for (const rowId of glideIds) push(byGlideRow, rowId, item);
+
     const refs = new Set<string>();
     for (const rawRef of [item.sku, item.externalId, ...(item.references ?? [])]) {
       for (const token of extractReferenceTokens(rawRef)) refs.add(token);
@@ -705,7 +987,7 @@ function buildRemoteIndex(remoteItems: readonly RemoteSupplierItem[]) {
     if (nameKey) push(byName, nameKey, item);
   }
 
-  return { byRef, byUrl, byImg, byName };
+  return { byGlideRow, byRef, byUrl, byImg, byName };
 }
 
 function pickBestRemoteCandidate(candidates: readonly RemoteSupplierItem[]): RemoteSupplierItem {
@@ -722,7 +1004,20 @@ function matchStoreProductToRemote(
   remoteItems: readonly RemoteSupplierItem[],
   index: ReturnType<typeof buildRemoteIndex>,
 ): { item: RemoteSupplierItem; reason: string } | null {
-  // 1. SKU / reference tokens (including slug numeric suffix e.g. alpoim-9169)
+  // 1. Exact Glide row ID from /r/<rowId>
+  for (const rawUrl of [product.url_fornecedor, product.fonte_preco]) {
+    const rowId = extractGlideRowId(rawUrl);
+    if (!rowId) continue;
+    const candidates = index.byGlideRow.get(rowId);
+    if (candidates?.length) {
+      return {
+        item: pickBestRemoteCandidate(candidates),
+        reason: `ID Glide (${rowId.slice(0, 8)}…)`,
+      };
+    }
+  }
+
+  // 2. SKU / reference tokens (including slug numeric suffix e.g. alpoim-9169)
   const storeRefs = new Set<string>();
   for (const token of extractReferenceTokens(product.sku)) storeRefs.add(token);
   for (const token of extractReferenceTokens(product.slug)) storeRefs.add(token);
@@ -739,7 +1034,7 @@ function matchStoreProductToRemote(
     }
   }
 
-  // 2. Normalized supplier URL
+  // 3. Normalized supplier URL
   for (const rawUrl of [product.url_fornecedor, product.fonte_preco]) {
     const urlKey = normalizeUrlKey(rawUrl);
     if (!urlKey) continue;

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   classifyTropicalAvailabilityTexts,
+  extractGlideRowId,
   extractImageFileKey,
+  extractOpaqueGlideTropicalRows,
   extractReferenceTokens,
   fetchAlpoimPublicCatalog,
   matchesCanonicalSupplier,
@@ -351,3 +353,117 @@ test("planSupplierStockSync triggers all 3 safety brakes cleanly with zero updat
   assert.equal(highDisappear.updates.length, 0);
   assert.match(highDisappear.abortReason || "", /sumiram/i);
 });
+
+test("parseSrMoveisRecords handles real uppercase API payload and relative imagem filenames", () => {
+  const items = parseSrMoveisRecords([
+    {
+      AUTONUMERO: 4412,
+      NOME: "Roupeiro Capelinha Plus 5P",
+      REFERENCIA: "9509",
+      COD_BARRA: "7891234567890",
+      QTDE: 0,
+      urlImagem: "12253_1.jpg",
+    },
+    {
+      autonumero: 4413,
+      nomeProduto: "Cozinha Condessa 5 Peças",
+      referencia: "5000001",
+      qtde: 4,
+      url: "16516_1.jpg",
+    },
+  ]);
+
+  assert.equal(items.length, 2);
+  const bySku = new Map(items.map((item) => [item.sku, item]));
+  assert.equal(bySku.get("9509")?.availability, "esgotado");
+  assert.equal(bySku.get("9509")?.imageUrl, "https://srmoveisatacadao.com.br/imagem/12253_1.jpg");
+  assert.ok(bySku.get("9509")?.references?.includes("7891234567890"));
+  assert.equal(bySku.get("5000001")?.availability, "disponivel");
+  assert.equal(bySku.get("5000001")?.imageUrl, "https://srmoveisatacadao.com.br/imagem/16516_1.jpg");
+});
+
+test("fetchAlpoimPublicCatalog preserves real is_in_stock status during outofstock pass", async () => {
+  const fakeFetch = async (url) => {
+    if (String(url).includes("stock_status=outofstock")) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 99,
+            name: "Sofá Em Estoque",
+            sku: "999",
+            is_in_stock: true,
+            stock_availability: { class: "in-stock", text: "2 em estoque" },
+          },
+          {
+            id: 100,
+            name: "Sofá Esgotado",
+            sku: "1000",
+            is_in_stock: false,
+            stock_availability: { class: "out-of-stock", text: "Fora de estoque" },
+          },
+        ]),
+        { status: 200, headers: { "x-wp-totalpages": "1" } },
+      );
+    }
+    return new Response("[]", { status: 200 });
+  };
+
+  const result = await fetchAlpoimPublicCatalog({ perPage: 2, fetchImpl: fakeFetch });
+  const byId = new Map(result.items.map((item) => [item.externalId, item]));
+  assert.equal(byId.get("99")?.availability, "disponivel");
+  assert.equal(byId.get("100")?.availability, "esgotado");
+});
+
+test("extractGlideRowId, extractOpaqueGlideTropicalRows, and escaped multiline SKU matching work accurately", () => {
+  const url =
+    "https://tropicalmoveis.glide.page/dl/da19fa/s/e04342/r/kqoRCqu.SBO-XPRKgNgfKA";
+  assert.equal(extractGlideRowId(url), "kqoRCqu.SBO-XPRKgNgfKA");
+  assert.ok(extractReferenceTokens("TROP 00257\\nTROP 00386").includes("00257"));
+  assert.ok(extractReferenceTokens("TROP 00257\\nTROP 00386").includes("00386"));
+
+  const opaquePayload = {
+    tables: [
+      {
+        rows: [
+          {
+            $rowID: "kqoRCqu.SBO-XPRKgNgfKA",
+            c1: "BALCÃO VOLLARE FIORELLO",
+            c2: "TROP 00257",
+            c3: "Balcão 1,20m - INDISPONÍVEL",
+          },
+          {
+            c0: "nXvwrMwwTSmKKRaFq1gI9g",
+            c1: "MESA RUBI",
+            c2: "TROP 009911",
+            c3: "Mesa - DISPONÍVEL",
+          },
+        ],
+      },
+    ],
+  };
+  const knownRowIds = new Set(["kqoRCqu.SBO-XPRKgNgfKA", "nXvwrMwwTSmKKRaFq1gI9g"]);
+  const extracted = extractOpaqueGlideTropicalRows(opaquePayload, knownRowIds);
+  assert.equal(extracted.length, 2);
+  const byRow = new Map(extracted.map((item) => [item.externalId, item]));
+  assert.equal(byRow.get("kqoRCqu.SBO-XPRKgNgfKA")?.availability, "esgotado");
+  assert.equal(byRow.get("nXvwrMwwTSmKKRaFq1gI9g")?.availability, "disponivel");
+
+  const plan = planSupplierStockSync({
+    supplier: "Tropical Móveis",
+    storeProducts: [
+      {
+        id: "trop-store-1",
+        nome: "Balcão Vollare",
+        url_fornecedor: url,
+        sku: "TROP 00257\\nTROP 00386",
+        status_estoque: "disponivel",
+      },
+    ],
+    remoteItems: extracted,
+  });
+  assert.equal(plan.aborted, false);
+  assert.equal(plan.matchedCount, 1);
+  assert.equal(plan.updates[0]?.nextStatus, "esgotado");
+  assert.match(plan.updates[0]?.reason || "", /ID Glide/);
+});
+
