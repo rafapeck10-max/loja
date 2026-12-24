@@ -160,7 +160,7 @@ function PayOnDeliveryPage() {
           .
         </p>
         <div className="mt-4 max-w-xl">
-          <CepCoverageChecker />
+          <CepCoverageChecker compact />
         </div>
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <Link

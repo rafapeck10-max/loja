@@ -210,12 +210,6 @@ export function trackCheckCep(payload: {
   });
 }
 
-export function trackSelectDeliveryCity(city: string): void {
-  const clean = city.trim();
-  if (!clean) return;
-  sendEvent("select_delivery_city", { city: clean });
-}
-
 export function trackAddToCart(item: {
   id: string;
   name: string;

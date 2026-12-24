@@ -1582,37 +1582,6 @@
   opacity: 0.65;
   cursor: not-allowed;
 }
-.mobi-home-cep-cities {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  padding-top: 2px;
-}
-.mobi-home-cep-city-chip {
-  min-height: 30px;
-  padding: 4px 10px;
-  border: 1px solid #dcd5c7;
-  border-radius: 999px;
-  background: #fff;
-  color: #2e3f32;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-.mobi-home-cep-city-chip:hover {
-  border-color: #2e3f32;
-  background: #f1ece2;
-}
-.mobi-home-cep-city-chip:focus-visible {
-  outline: 2px solid #c5a059;
-  outline-offset: 2px;
-}
 .mobi-home-cep-error {
   width: 100%;
   margin: 0;
@@ -1824,47 +1793,6 @@
   color: #5a6357;
 }
 
-/* Homepage visible FAQ matching FAQPage JSON-LD */
-.mobi-home-faq {
-  padding-top: 26px;
-}
-.mobi-home-faq-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.mobi-home-faq-item {
-  border: 1px solid #e5e8df;
-  border-radius: 10px;
-  background: #faf8f3;
-  padding: 14px 16px;
-}
-.mobi-home-faq-item[open] {
-  background: #fff;
-  border-color: #d6cebc;
-}
-.mobi-home-faq-item summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  list-style: none;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: #2e3f32;
-}
-.mobi-home-faq-item summary::-webkit-details-marker {
-  display: none;
-}
-.mobi-home-faq-item p {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #5a6357;
-}
-
 /* Recently viewed strip */
 .mobi-recent-grid {
   display: grid;
@@ -1982,10 +1910,6 @@
     text-align: center;
   }
   .mobi-how-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  .mobi-home-faq-grid {
     grid-template-columns: 1fr;
     gap: 10px;
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, MapPin, XCircle } from "lucide-react";
 import { WHATSAPP_URL } from "@/lib/constants";
-import { trackCheckCep, trackSelectDeliveryCity, trackWhatsAppClick } from "@/lib/analytics";
+import { trackCheckCep, trackWhatsAppClick } from "@/lib/analytics";
 import {
   formatCep,
   lookupCepWithCoverage,
@@ -10,22 +10,6 @@ import {
   saveLastCep,
   type CepCoverageResult,
 } from "@/lib/delivery-coverage";
-
-const QUICK_REGIONAL_CITIES = [
-  { id: "nova-iguacu", label: "Nova Iguaçu", note: "CEP 26000–26099 e 26200–26299" },
-  { id: "mesquita", label: "Mesquita", note: "CEP 26550–26599" },
-  { id: "nilopolis", label: "Nilópolis", note: "CEP 26500–26549" },
-  { id: "sao-joao-de-meriti", label: "São João de Meriti", note: "CEP 25500–25599" },
-  { id: "duque-de-caxias", label: "Duque de Caxias", note: "CEP 25000–25499" },
-  { id: "queimados", label: "Queimados", note: "CEP 26300–26399" },
-  {
-    id: "zona-oeste-rj",
-    label: "Campo Grande / Jacarepaguá",
-    note: "Faixas atendidas do Rio",
-  },
-] as const;
-
-type QuickRegionalCity = (typeof QUICK_REGIONAL_CITIES)[number];
 
 function formatShortLocation(result: CepCoverageResult): string {
   const bairro = result.address?.bairro?.trim();
@@ -40,7 +24,6 @@ export function HomeCepBar() {
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<CepCoverageResult | null>(null);
-  const [selectedCity, setSelectedCity] = useState<QuickRegionalCity | null>(null);
 
   useEffect(() => {
     const saved = readSavedCep();
@@ -53,7 +36,6 @@ export function HomeCepBar() {
     void lookupCepWithCoverage(digits)
       .then((resolved) => {
         if (!active) return;
-        setSelectedCity(null);
         setResult(resolved);
       })
       .finally(() => {
@@ -67,7 +49,6 @@ export function HomeCepBar() {
   const runLookup = async (raw: string) => {
     const digits = normalizeCepDigits(raw);
     setLoading(true);
-    setSelectedCity(null);
     try {
       const next = await lookupCepWithCoverage(raw);
       setResult(next);
@@ -88,7 +69,6 @@ export function HomeCepBar() {
 
   const showResultBar =
     result && !editing && result.status !== "invalid" && result.status !== "not_found";
-  const showCityBar = selectedCity && !editing && !showResultBar;
 
   return (
     <section
@@ -161,26 +141,6 @@ export function HomeCepBar() {
             Trocar
           </button>
         </div>
-      ) : showCityBar ? (
-        <div role="status" className="mobi-home-cep-status is-eligible">
-          <div className="mobi-home-cep-status-main">
-            <span className="mobi-home-cep-status-icon" aria-hidden="true">
-              <CheckCircle2 size={16} />
-            </span>
-            <div className="mobi-home-cep-status-copy">
-              <p className="mobi-home-cep-status-title">
-                <strong>Frete grátis em {selectedCity.label}</strong> ({selectedCity.note})
-              </p>
-              <p className="mobi-home-cep-status-sub">
-                Entrega em até 7 dias úteis · Pague só na entrega · Confirme sua rua pelo CEP ao
-                fechar.
-              </p>
-            </div>
-          </div>
-          <button type="button" className="mobi-home-cep-change" onClick={() => setEditing(true)}>
-            Validar CEP
-          </button>
-        </div>
       ) : (
         <form
           className="mobi-home-cep-form"
@@ -191,9 +151,7 @@ export function HomeCepBar() {
         >
           <label htmlFor="mobi-home-cep-input" className="mobi-home-cep-label">
             <MapPin size={16} aria-hidden="true" />
-            <span>
-              Frete grátis em Nova Iguaçu e região — verifique seu CEP ou toque na sua cidade
-            </span>
+            <span>Frete grátis em Nova Iguaçu e região</span>
           </label>
           <div className="mobi-home-cep-controls">
             <input
@@ -201,7 +159,7 @@ export function HomeCepBar() {
               type="text"
               inputMode="numeric"
               autoComplete="postal-code"
-              placeholder="26015-000"
+              placeholder="Digite seu CEP"
               maxLength={9}
               value={cepInput}
               onChange={(event) => {
@@ -211,23 +169,6 @@ export function HomeCepBar() {
             <button type="submit" disabled={loading}>
               {loading ? "Verificando..." : "Verificar"}
             </button>
-          </div>
-          <div className="mobi-home-cep-cities" role="group" aria-label="Cidades com frete grátis">
-            {QUICK_REGIONAL_CITIES.map((city) => (
-              <button
-                key={city.id}
-                type="button"
-                className="mobi-home-cep-city-chip"
-                onClick={() => {
-                  setSelectedCity(city);
-                  setResult(null);
-                  setEditing(false);
-                  trackSelectDeliveryCity(city.label);
-                }}
-              >
-                {city.label}
-              </button>
-            ))}
           </div>
           {result && (result.status === "invalid" || result.status === "not_found") && (
             <p className="mobi-home-cep-error" role="alert">

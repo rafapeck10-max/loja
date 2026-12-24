@@ -15,8 +15,7 @@ import { initialBannerData } from "../lib/banner-drafts";
 import { parsePage } from "@/components/CatalogPagination";
 import { StoreCatalog } from "@/components/StoreCatalog";
 import { newHomepageProducts, weeklyHomepageProducts } from "@/lib/home-curation";
-import { jsonLd, seoHead } from "@/lib/seo";
-import { HOMEPAGE_FAQS } from "@/lib/homepage-faqs";
+import { seoHead } from "@/lib/seo";
 import { SITE_TITLE, SITE_DESCRIPTION, SITE_URL } from "@/lib/site-metadata";
 import {
   catalogUrlSearch,
@@ -180,24 +179,6 @@ export const Route = createFileRoute("/")({
           ? [{ name: "robots", content: "noindex,follow" }]
           : []),
       ],
-      ...(!catalog
-        ? {
-            scripts: [
-              jsonLd({
-                "@context": "https://schema.org",
-                "@type": "FAQPage",
-                mainEntity: HOMEPAGE_FAQS.map((faq) => ({
-                  "@type": "Question",
-                  name: faq.question,
-                  acceptedAnswer: {
-                    "@type": "Answer",
-                    text: faq.answer,
-                  },
-                })),
-              }),
-            ],
-          }
-        : {}),
     };
   },
   component: Index,

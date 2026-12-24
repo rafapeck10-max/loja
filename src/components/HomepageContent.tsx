@@ -4,7 +4,6 @@ import { HomepageCategories } from "./HomepageCategories";
 import { HomeCepBar } from "./HomeCepBar";
 import { HomeBudgetStrip } from "./HomeBudgetStrip";
 import { HomeHowItWorks } from "./HomeHowItWorks";
-import { HomeFaqSection } from "./HomeFaqSection";
 import { RecentlyViewedSection } from "./RecentlyViewedSection";
 import { CreditCard, Truck, MessageCircle, ShieldCheck } from "lucide-react";
 import { ImageWithFallback } from "./ImageWithFallback";
@@ -60,11 +59,11 @@ export function HomepageContent({
               <div className="mobi-home-benefits mobi-wrap" aria-label="Como comprar na Mobi">
                 <span>
                   <Truck size={16} />
-                  Frete grátis: Nova Iguaçu e região
+                  Frete grátis · Nova Iguaçu e região
                 </span>
                 <span>
                   <ShieldCheck size={16} />
-                  Pague só na entrega (R$ 0 agora)
+                  Pague só na entrega
                 </span>
                 <span>
                   <CreditCard size={16} />
@@ -142,7 +141,6 @@ export function HomepageContent({
             <>
               <RecentlyViewedSection />
               <HomeHowItWorks />
-              <HomeFaqSection />
               <section className="mobi-catalog-invite mobi-wrap">
                 <div>
                   <h2>Móveis em Nova Iguaçu com pagamento na entrega e frete grátis.</h2>

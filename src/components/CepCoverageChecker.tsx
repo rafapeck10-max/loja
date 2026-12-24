@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, MapPin, Search, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, MapPin, Search, Truck, XCircle } from "lucide-react";
 import { MAX_INSTALLMENTS, WHATSAPP_URL } from "@/lib/constants";
 import { trackCheckCep, trackWhatsAppClick } from "@/lib/analytics";
 import {
@@ -14,6 +14,8 @@ import {
 interface CepCoverageCheckerProps {
   productName?: string;
   initialCep?: string;
+  compact?: boolean;
+  className?: string;
   onResolved?: (result: CepCoverageResult) => void;
 }
 
@@ -32,6 +34,8 @@ function buildConsultWhatsappUrl(cep: string, productName?: string): string {
 export function CepCoverageChecker({
   productName,
   initialCep,
+  compact = false,
+  className,
   onResolved,
 }: CepCoverageCheckerProps) {
   const inputId = useId();
@@ -85,13 +89,24 @@ export function CepCoverageChecker({
   }, [initialCep]);
 
   const addressLine = result ? formatAddressLine(result) : "";
+  const compactLocation = result
+    ? result.address?.bairro || result.address?.localidade || result.regionLabel || result.cep
+    : "";
 
   return (
-    <div className="mobi-cep-checker" role="search" aria-label="Consultar cobertura por CEP">
+    <div
+      className={`mobi-cep-checker${compact ? " is-compact" : ""}${className ? ` ${className}` : ""}`}
+      role="search"
+      aria-label={compact ? "Calcular frete grátis pelo CEP" : "Consultar cobertura por CEP"}
+    >
       <div className="mobi-cep-checker-head">
         <label htmlFor={inputId} className="mobi-cep-checker-label">
-          <MapPin size={15} aria-hidden="true" />
-          <span>Consultar frete grátis em Nova Iguaçu e região pelo CEP</span>
+          {compact ? (
+            <Truck size={15} aria-hidden="true" />
+          ) : (
+            <MapPin size={15} aria-hidden="true" />
+          )}
+          <span>{compact ? "Calcular frete grátis" : "Consultar frete grátis pelo CEP"}</span>
         </label>
         <a
           href="https://buscacepinter.correios.com.br/app/endereco/index.php"
@@ -109,7 +124,7 @@ export function CepCoverageChecker({
           type="text"
           inputMode="numeric"
           autoComplete="postal-code"
-          placeholder="Ex.: 26015-000"
+          placeholder={compact ? "Digite seu CEP" : "Ex.: 26015-000"}
           maxLength={9}
           value={cepInput}
           onChange={(event) => {
@@ -132,30 +147,48 @@ export function CepCoverageChecker({
           onClick={() => void runLookup(cepInput)}
           className="mobi-cep-checker-button"
         >
-          <Search size={15} aria-hidden="true" />
-          <span>{loading ? "Consultando..." : "Consultar"}</span>
+          {compact ? null : <Search size={15} aria-hidden="true" />}
+          <span>{loading ? (compact ? "..." : "Consultando...") : "Consultar"}</span>
         </button>
       </div>
+
+      {compact && !result && (
+        <p className="mobi-cep-checker-hint">
+          Nova Iguaçu e região (até 7 dias úteis) · Exceto Belford Roxo
+        </p>
+      )}
 
       <div aria-live="polite" className="mobi-cep-checker-live">
         {result && result.status === "eligible" && (
           <div className="mobi-cep-result is-eligible">
             <CheckCircle2 size={18} aria-hidden="true" className="mobi-cep-result-icon" />
             <div className="min-w-0">
-              {addressLine ? <p className="mobi-cep-result-address">{addressLine}</p> : null}
+              {!compact && addressLine ? (
+                <p className="mobi-cep-result-address">{addressLine}</p>
+              ) : null}
               <p className="mobi-cep-result-title">
-                Frete grátis · entrega em {result.deadlineLabel ?? "até 7 dias úteis"}
+                {compact
+                  ? `Frete grátis para ${compactLocation} · ${result.deadlineLabel ?? "até 7 dias úteis"}`
+                  : `Frete grátis · entrega em ${result.deadlineLabel ?? "até 7 dias úteis"}`}
               </p>
-              <p className="mobi-cep-result-sub">
-                Pagamento somente na entrega (Pix com desconto, dinheiro ou cartão em até{" "}
-                {MAX_INSTALLMENTS}x).
-              </p>
-              {result.accessNote ? (
-                <p className="mobi-cep-result-note">{result.accessNote}</p>
-              ) : null}
-              {result.lookupWarning ? (
-                <p className="mobi-cep-result-note">{result.lookupWarning}</p>
-              ) : null}
+              {compact ? (
+                <p className="mobi-cep-result-sub">
+                  Pague só na entrega · Sujeito a acesso livre na rua.
+                </p>
+              ) : (
+                <>
+                  <p className="mobi-cep-result-sub">
+                    Pagamento somente na entrega (Pix com desconto, dinheiro ou cartão em até{" "}
+                    {MAX_INSTALLMENTS}x).
+                  </p>
+                  {result.accessNote ? (
+                    <p className="mobi-cep-result-note">{result.accessNote}</p>
+                  ) : null}
+                  {result.lookupWarning ? (
+                    <p className="mobi-cep-result-note">{result.lookupWarning}</p>
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
         )}
