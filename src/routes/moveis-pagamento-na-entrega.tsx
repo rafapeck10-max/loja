@@ -1,5 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { CepCoverageChecker } from "@/components/CepCoverageChecker";
+import { RegionalFeaturedProducts } from "@/components/RegionalFeaturedProducts";
 import { MAX_INSTALLMENTS, WHATSAPP_DISPLAY, WHATSAPP_URL } from "@/lib/constants";
+import { homepageProductsQueryOptions } from "@/lib/products.functions";
+import { REGIONAL_STORE_PAGES } from "@/lib/regional-pages";
 import { breadcrumbs, jsonLd, seoHead } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-metadata";
 
@@ -26,6 +30,8 @@ const deliveryPaymentFaqs = [
 ];
 
 export const Route = createFileRoute("/moveis-pagamento-na-entrega")({
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(homepageProductsQueryOptions()).catch(() => undefined),
   head: () => ({
     ...seoHead(
       "Móveis com Pagamento na Entrega em Nova Iguaçu e RJ – Frete Grátis | Mobi",
@@ -79,6 +85,7 @@ const steps = [
 ];
 
 function PayOnDeliveryPage() {
+  const initialHomepage = Route.useLoaderData();
   return (
     <div className="mobi-wrap py-8 sm:py-10">
       <nav
@@ -115,6 +122,8 @@ function PayOnDeliveryPage() {
         </a>
       </div>
 
+      <RegionalFeaturedProducts cityName="Nova Iguaçu e região" initialHomepage={initialHomepage} />
+
       <section className="mt-9" aria-labelledby="how-it-works">
         <h2 id="how-it-works" className="text-2xl text-deep-green">
           Como funciona passo a passo
@@ -150,6 +159,26 @@ function PayOnDeliveryPage() {
           </Link>
           .
         </p>
+        <div className="mt-4 max-w-xl">
+          <CepCoverageChecker compact />
+        </div>
+        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <Link
+            to="/moveis-nova-iguacu"
+            className="inline-flex min-h-11 items-center text-deep-green underline underline-offset-4"
+          >
+            Nova Iguaçu
+          </Link>
+          {REGIONAL_STORE_PAGES.map((item) => (
+            <Link
+              key={item.slug}
+              to={item.path}
+              className="inline-flex min-h-11 items-center text-deep-green underline underline-offset-4"
+            >
+              {item.slug === "moveis-zona-oeste-rj" ? "Zona Oeste RJ" : item.cityName}
+            </Link>
+          ))}
+        </div>
       </section>
 
       <section className="mt-9 max-w-3xl space-y-4" aria-labelledby="pay-delivery-faq">

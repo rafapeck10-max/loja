@@ -1,9 +1,18 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Globe, Instagram, Facebook, MapPin, Share2, ArrowUpRight, Check } from "lucide-react";
+import {
+  Globe,
+  Instagram,
+  Facebook,
+  MapPin,
+  Share2,
+  ShieldCheck,
+  ArrowUpRight,
+  Check,
+} from "lucide-react";
 import { MobiliLogo } from "@/components/MobiliLogo";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
-import { WHATSAPP_URL } from "@/lib/constants";
+import { MAX_INSTALLMENTS, WHATSAPP_URL } from "@/lib/constants";
 import { seoHead } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-metadata";
 
@@ -41,7 +50,10 @@ function LinksPage() {
     <div className="relative isolate min-h-dvh bg-[#252F27] px-5 pb-10 pt-5 text-white sm:px-8 sm:pt-7">
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ background: "radial-gradient(ellipse at 50% 0%, rgba(192, 162, 100, 0.16), transparent 50%)" }}
+        style={{
+          background:
+            "radial-gradient(ellipse at 50% 0%, rgba(192, 162, 100, 0.16), transparent 50%)",
+        }}
         aria-hidden="true"
       />
       <div className="relative mx-auto w-full max-w-[440px]">
@@ -71,7 +83,7 @@ function LinksPage() {
             Móveis que combinam com a sua vida.
           </p>
           <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c0a264]">
-            Loja online · Nova Iguaçu e região
+            Loja online · Nova Iguaçu e região · Pague só na entrega
           </p>
         </header>
 
@@ -91,7 +103,10 @@ function LinksPage() {
                 Conheça a página inicial e nossos móveis
               </span>
             </span>
-            <ArrowUpRight className="h-5 w-5 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+            <ArrowUpRight
+              className="h-5 w-5 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </Link>
 
           <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className={linkClass}>
@@ -104,8 +119,27 @@ function LinksPage() {
                 Atendimento direto pelo WhatsApp
               </span>
             </span>
-            <ArrowUpRight className="h-5 w-5 shrink-0 text-[#c0a264]/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+            <ArrowUpRight
+              className="h-5 w-5 shrink-0 text-[#c0a264]/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </a>
+
+          <Link to="/moveis-pagamento-na-entrega" className={linkClass}>
+            <ShieldCheck className="h-6 w-6 shrink-0 text-[#c0a264]" aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold uppercase tracking-wide sm:text-base">
+                Pagamento na entrega
+              </span>
+              <span className="mt-1 block text-xs text-white/65 sm:text-[13px]">
+                Frete grátis · Pix, dinheiro ou cartão até {MAX_INSTALLMENTS}x
+              </span>
+            </span>
+            <ArrowUpRight
+              className="h-5 w-5 shrink-0 text-[#c0a264]/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </Link>
 
           <Link to="/moveis-nova-iguacu" className={linkClass}>
             <MapPin className="h-6 w-6 shrink-0 text-[#c0a264]" aria-hidden="true" />
@@ -117,7 +151,10 @@ function LinksPage() {
                 Nova Iguaçu e região
               </span>
             </span>
-            <ArrowUpRight className="h-5 w-5 shrink-0 text-[#c0a264]/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+            <ArrowUpRight
+              className="h-5 w-5 shrink-0 text-[#c0a264]/80 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
           </Link>
         </nav>
 

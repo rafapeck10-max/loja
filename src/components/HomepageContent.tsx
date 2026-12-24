@@ -59,11 +59,11 @@ export function HomepageContent({
               <div className="mobi-home-benefits mobi-wrap" aria-label="Como comprar na Mobi">
                 <span>
                   <Truck size={16} />
-                  Frete grátis: Nova Iguaçu e região
+                  Frete grátis · Nova Iguaçu e região
                 </span>
                 <span>
                   <ShieldCheck size={16} />
-                  Pague só na entrega (R$ 0 agora)
+                  Pague só na entrega
                 </span>
                 <span>
                   <CreditCard size={16} />

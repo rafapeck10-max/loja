@@ -4,7 +4,6 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Link } from "@tanstack/react-router";
 import {
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -18,7 +17,6 @@ import {
   Share2,
   ShieldCheck,
   ShoppingCart,
-  Truck,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -648,19 +646,19 @@ export function ProductDetailView({
               <>
                 <CheckCircle2 size={17} className="shrink-0 text-price-green" aria-hidden="true" />
                 <span>
-                  Frete grátis confirmado para{" "}
+                  Frete grátis para{" "}
                   <strong>
                     {resolvedCep.address?.bairro ||
                       resolvedCep.address?.localidade ||
                       resolvedCep.cep}
                   </strong>{" "}
-                  · Pague só na entrega
+                  · Pague na entrega
                 </span>
               </>
             ) : (
               <>
                 <ShieldCheck size={17} className="shrink-0 text-price-green" aria-hidden="true" />
-                <span>Frete grátis em Nova Iguaçu e região · Pague só na entrega (R$ 0 agora)</span>
+                <span>Frete grátis em Nova Iguaçu e região · Pague na entrega</span>
               </>
             )}
           </div>
@@ -738,10 +736,6 @@ export function ProductDetailView({
             >
               <CreditCard size={17} aria-hidden="true" /> Ver condições de pagamento
             </button>
-            <p className="mobi-product-payment-note">
-              Parcelamento de 1x a {MAX_INSTALLMENTS}x pelo mesmo total. Consulte a Mobi para outras
-              bandeiras ou condições de cartão.
-            </p>
             {isVerifiedInStock && (
               <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#edf4e9] px-3 py-1 text-xs font-semibold text-deep-green">
                 Disponível para pedido
@@ -821,83 +815,11 @@ export function ProductDetailView({
                 <span>Tirar dúvida no WhatsApp</span>
               </a>
             )}
-            <p>R$ 0 agora — você só paga quando receber (Pix, dinheiro ou cartão).</p>
           </div>
 
-          <aside className="mobi-product-assembly" aria-label="Atenção à montagem">
-            <h2>Atenção à montagem</h2>
-            <p>
-              O produto deve ser montado conforme o manual do fabricante por profissional
-              qualificado. A Mobi não se responsabiliza por danos causados exclusivamente por
-              montagem incorreta ou feita por pessoa não qualificada; esses danos podem não ser
-              cobertos pela garantia do fabricante. Se desejar, podemos indicar um montador.
-              Consulte disponibilidade e valores.
-            </p>
-          </aside>
-
-          <section className="mobi-product-delivery mt-4 rounded-xl border border-cacau/10 bg-white p-4">
-            <div className="flex items-start gap-3">
-              <Truck size={20} className="mt-0.5 shrink-0 text-price-green" aria-hidden="true" />
-              <div className="min-w-0">
-                <h2 className="m-0 text-sm font-semibold text-deep-green">
-                  Frete grátis na região atendida
-                </h2>
-                <p className="mb-0 mt-1 text-sm leading-relaxed text-text-light">
-                  Entregamos com frete grátis em um raio de até 30 km a partir de Nova Iguaçu
-                  (exceto Belford Roxo e áreas com restrição de acesso). Prazo estimado de até 7
-                  dias úteis, com pagamento somente na entrega.
-                </p>
-              </div>
-            </div>
-            <div className="mt-3">
-              <CepCoverageChecker productName={product.nome} onResolved={setResolvedCep} />
-            </div>
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() =>
-                trackWhatsAppClick({ source: "pdp_delivery", productName: product.nome })
-              }
-              className="mt-2.5 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-price-green underline decoration-price-green/40 underline-offset-4 hover:decoration-price-green lg:min-h-8"
-            >
-              Dúvida sobre a entrega? Fale no WhatsApp
-            </a>
+          <section className="mobi-product-delivery mt-3" aria-label="Frete e entrega">
+            <CepCoverageChecker compact productName={product.nome} onResolved={setResolvedCep} />
           </section>
-
-          <details className="mobi-pdp-first-visit group mt-3 rounded-xl border border-cacau/12 bg-[#faf8f3] px-4 py-3">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-deep-green [&::-webkit-details-marker]:hidden">
-              <span>Primeira compra na Mobi? Veja como funciona em 3 passos</span>
-              <ChevronDown
-                size={16}
-                className="shrink-0 text-price-green transition-transform duration-150 group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </summary>
-            <ol className="mt-2.5 list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-text-light">
-              <li>
-                <strong className="font-semibold text-deep-green">
-                  Peça sem pagar nada agora:
-                </strong>{" "}
-                clique em &ldquo;Fazer pedido&rdquo;, informe seu endereço e escolha como prefere
-                pagar na entrega.
-              </li>
-              <li>
-                <strong className="font-semibold text-deep-green">
-                  Confirmamos pelo WhatsApp:
-                </strong>{" "}
-                nossa equipe valida a disponibilidade e combina a data da entrega com você.
-              </li>
-              <li>
-                <strong className="font-semibold text-deep-green">
-                  Receba grátis e pague ao receber:
-                </strong>{" "}
-                frete grátis em até 7 dias úteis em Nova Iguaçu e região atendida (exceto Belford
-                Roxo e ruas com restrição de acesso), com Pix com desconto, dinheiro ou cartão em
-                até {MAX_INSTALLMENTS}x.
-              </li>
-            </ol>
-          </details>
 
           {(keyFacts.length > 0 || !cleanedMedidas) && (
             <section
@@ -951,6 +873,17 @@ export function ProductDetailView({
               ) : null}
             </section>
           )}
+
+          <aside className="mobi-product-assembly" aria-label="Atenção à montagem">
+            <h2>Atenção à montagem</h2>
+            <p>
+              O produto deve ser montado conforme o manual do fabricante por profissional
+              qualificado. A Mobi não se responsabiliza por danos causados exclusivamente por
+              montagem incorreta ou feita por pessoa não qualificada; esses danos podem não ser
+              cobertos pela garantia do fabricante. Se desejar, podemos indicar um montador.
+              Consulte disponibilidade e valores.
+            </p>
+          </aside>
         </section>
       </div>
 

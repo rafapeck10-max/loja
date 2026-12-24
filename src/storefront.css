@@ -2987,6 +2987,28 @@ html {
   border: 1px solid #e2c98d;
   color: #63491c;
 }
+.mobi-cep-checker.is-compact {
+  padding: 12px 14px;
+  border-color: rgb(46 63 50 / 12%);
+  background: #faf8f3;
+}
+.mobi-cep-checker.is-compact .mobi-cep-checker-head {
+  margin-bottom: 6px;
+}
+.mobi-cep-checker.is-compact .mobi-cep-checker-help {
+  min-height: 28px;
+}
+.mobi-cep-checker-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5a6357;
+}
+.mobi-cep-checker.is-compact .mobi-cep-result.is-eligible {
+  background: #f3f8f4;
+  border-color: #cde3d3;
+  color: #214a31;
+}
 .mobi-product-related .mobi-section-title {
   margin-bottom: 14px;
 }
